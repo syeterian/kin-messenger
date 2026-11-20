@@ -110,6 +110,8 @@ class MainActivity : ComponentActivity() {
         handleCallFlags(intent)
 
         CookieManager.getInstance().setAcceptCookie(true)
+        // Test build only: allow chrome://inspect for debugging. The real app keeps this off.
+        if (BuildConfig.FLAVOR == "local") WebView.setWebContentsDebuggingEnabled(true)
         web = WebView(this).apply {
             setBackgroundColor(ContextCompat.getColor(context, R.color.bg))
             overScrollMode = View.OVER_SCROLL_NEVER

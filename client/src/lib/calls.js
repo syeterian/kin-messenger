@@ -83,14 +83,23 @@ export async function acceptCall() {
   stopRing();
   try { local = await getMedia(c.video); } catch { toast('Allow microphone/camera access to answer'); return declineCall(); }
   patch({ status: 'connecting', localStream: local });
-  await makePc(c.peerId, c.id);
-  await pc.setRemoteDescription({ type: 'offer', sdp: offer });
-  for (const cand of pendingIce) await pc.addIceCandidate(cand).catch(() => {});
-  pendingIce = [];
-  const a = await pc.createAnswer();
-  await pc.setLocalDescription(a);
-  sendSignal(c.peerId, { kind: 'answer', callId: c.id, sdp: a.sdp }, peerDevice);
-  sendSignal(getState().me.id, { kind: 'taken', callId: c.id }); // silence my other devices
+  try {
+    await makePc(c.peerId, c.id);
+    await pc.setRemoteDescription({ type: 'offer', sdp: offer });
+    for (const cand of pendingIce) await pc.addIceCandidate(cand).catch(() => {});
+    pendingIce = [];
+    const a = await pc.createAnswer();
+    await pc.setLocalDescription(a);
+    sendSignal(c.peerId, { kind: 'answer', callId: c.id, sdp: a.sdp }, peerDevice);
+    sendSignal(getState().me.id, { kind: 'taken', callId: c.id }); // silence my other devices
+  } catch {
+    // the call couldn't be set up (expired or broken): never leave the screen stuck on "Connecting..."
+    toast('Could not connect this call');
+    endCall();
+    return;
+  }
+  // no media flowing after 30 s: give up instead of hanging on "Connecting..."
+  setTimeout(() => { const s = getState().call; if (s?.id === c.id && s.status === 'connecting') { toast('Call could not connect'); endCall(); } }, 30000);
 }
 
 export function declineCall() {

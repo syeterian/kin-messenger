@@ -42,6 +42,17 @@ const toBlob = (c, type = 'image/jpeg', q = 0.85) => new Promise((r) => c.toBlob
 
 /** Resize (unless HD), strip metadata such as GPS by re-encoding, build a tiny blurred thumb. */
 export async function prepareImage(file, hd = false) {
+  // Fast path: decode off the main thread (big phone photos took ~10 s the old way in the Android app).
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      const main = drawScaled(bmp, bmp.width, bmp.height, hd ? 4096 : 1600);
+      const thumb = drawScaled(main, main.width, main.height, 24).toDataURL('image/jpeg', 0.5);
+      bmp.close?.();
+      const blob = await toBlob(main, 'image/jpeg', hd ? 0.92 : 0.82);
+      return { blob, w: main.width, h: main.height, thumb, mime: 'image/jpeg' };
+    } catch { /* fall back below */ }
+  }
   const url = URL.createObjectURL(file);
   try {
     const img = await loadImage(url);

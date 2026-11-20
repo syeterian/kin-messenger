@@ -222,7 +222,11 @@ function SendMedia({ files, chat, reply, onDone }) {
   const visual = files.every((f) => !f.asDoc && (f.type.startsWith('image/') || f.type.startsWith('video/')));
 
   async function go() {
+    if (busy) return;
     setBusy(true);
+    // Like WhatsApp: close right away and finish preparing/encrypting/uploading in the background.
+    onDone();
+    toast(files.length > 1 ? `Sending ${files.length} items...` : 'Sending...', 2500);
     try {
       for (let i = 0; i < files.length; i++) {
         const f = files[i];
@@ -241,8 +245,7 @@ function SendMedia({ files, chat, reply, onDone }) {
         if (viewOnce && visual) p.viewOnce = true;
         send(chat.id, p);
       }
-      onDone();
-    } catch (e) { toast(e.message); setBusy(false); }
+    } catch (e) { toast(`Couldn't send: ${e.message}`); }
   }
 
   return (

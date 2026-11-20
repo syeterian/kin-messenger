@@ -23,6 +23,8 @@ export function connectSocket({ onMessage, onOpen, onClose }) {
   let timer;
   const open = () => {
     if (closed || suspended) return;
+    // never run two connections at once (resume + visibility change can both ask to reconnect)
+    if (ws && ws.readyState <= 1) return;
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     ws = new WebSocket(`${proto}://${location.host}/ws`);
     ws.onopen = () => { tries = 0; onOpen?.(); };

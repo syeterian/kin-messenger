@@ -189,7 +189,7 @@ export default function Message({ m, prev, chat, selecting, selected, onSelect, 
 
   let body;
   if (m.deleted) body = <div className="text"><Prohibit size={14} style={{ verticalAlign: -2, marginRight: 4 }} />{mine ? 'You deleted this message' : 'This message was deleted'}</div>;
-  else if (m.err) body = <div className="text muted"><Lock size={14} style={{ verticalAlign: -2, marginRight: 4 }} />This message was sent before you signed in on this phone. For your privacy, each phone can only open messages sent after it signed in.</div>;
+  else if (m.err) body = <div className="text muted" style={{ fontSize: 13 }} title="For your privacy, each phone can only open messages sent after it signed in."><Lock size={13} style={{ verticalAlign: -2, marginRight: 4 }} />Sent before you signed in on this phone</div>;
   else if (p.t === 'media' && p.viewOnce) body = <ViewOnce m={m} mine={mine} onOpen={() => { onOpenMedia(m, true); markViewed(m); }} />;
   else if (p.t === 'media') {
     const k = p.media.kind;
