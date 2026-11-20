@@ -1,0 +1,30 @@
+{
+  "name": "kin",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Kin - private, end-to-end encrypted messenger for family and friends",
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c gray,blue \"node --watch --disable-warning=ExperimentalWarning server/index.js\" \"vite\"",
+    "dev:api": "node --watch --disable-warning=ExperimentalWarning server/index.js",
+    "build": "vite build",
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "test": "node --disable-warning=ExperimentalWarning --test server/test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "web-push": "^3.6.7",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@phosphor-icons/react": "^2.1.7",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "vite": "^6.0.7"
+  }
+}

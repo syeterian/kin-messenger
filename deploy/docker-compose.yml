@@ -1,0 +1,22 @@
+# Kin on any small VPS (1 GB RAM is plenty for a family).
+# 1) Point a domain (e.g. chat.yourfamily.com) at the server's IP.
+# 2) Put that domain in Caddyfile.
+# 3) docker compose up -d --build   (run from the kin/ folder: docker compose -f deploy/docker-compose.yml up -d --build)
+# Caddy gets a free HTTPS certificate automatically. HTTPS is required:
+# browsers only allow encryption keys, camera and microphone on secure sites.
+services:
+  kin:
+    build: ..
+    restart: unless-stopped
+    volumes:
+      - kin-data:/data
+  caddy:
+    image: caddy:2.8
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+volumes:
+  kin-data:
+  caddy-data:

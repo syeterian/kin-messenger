@@ -1,0 +1,4 @@
+chat.example.com {
+	encode zstd gzip
+	reverse_proxy kin:8080
+}
