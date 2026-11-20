@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from '@phosphor-icons/react';
 import { useStore } from '../lib/store.js';
 
@@ -27,7 +28,8 @@ export function Modal({ title, onClose, children, foot, wide }) {
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [onClose]);
-  return (
+  // rendered at the top of the page so nothing in the chat (like the scroll-down button) can sit above it
+  return createPortal(
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head">
@@ -37,7 +39,8 @@ export function Modal({ title, onClose, children, foot, wide }) {
         <div className="modal-body">{children}</div>
         {foot && <div className="modal-foot">{foot}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -63,7 +66,7 @@ export function Popover({ anchor, onClose, children, align = 'start' }) {
     window.addEventListener('keydown', key);
     return () => { document.removeEventListener('mousedown', down); document.removeEventListener('touchstart', down); window.removeEventListener('keydown', key); };
   }, [onClose]);
-  return <div ref={ref} className="popover" style={pos} role="menu">{children}</div>;
+  return createPortal(<div ref={ref} className="popover" style={pos} role="menu">{children}</div>, document.body);
 }
 
 export function MenuItem({ icon: I, children, onClick, danger }) {

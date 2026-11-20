@@ -162,6 +162,12 @@ function Notifications() {
       <div className="setting"><span className="grow">Notifications on this device<div className="sd">{perm === 'granted' ? 'On' : perm === 'denied' ? 'Blocked in browser settings' : perm === 'unsupported' ? 'Not supported here. On iPhone, add Kin to the Home Screen first.' : 'Off'}</div></span>
         {perm !== 'granted' && perm !== 'unsupported' && <button className="btn sm" onClick={async () => { await enableNotifications(); setPerm(Notification.permission); }}>Turn on</button>}
       </div>
+      {perm === 'denied' && (
+        <p className="err" style={{ fontSize: 13 }}>
+          Notifications were blocked. In the Kin app: open your phone's Settings, then Apps, Kin, Notifications, and turn them on.
+          In a browser: tap the icon left of the address, then Permissions, Notifications, Allow.
+        </p>
+      )}
       <p className="muted" style={{ fontSize: 13 }}>Notifications say who wrote, never what they wrote. The server cannot read your messages, so it can't put them in a notification. Mute single chats from their info page.</p>
     </div>
   );

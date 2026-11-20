@@ -258,7 +258,7 @@ function SendMedia({ files, chat, reply, onDone }) {
           <div key={i} className="doc"><span className="doc-icon">{(f.name.split('.').pop() || '').slice(0, 4).toUpperCase()}</span><span className="grow"><div className="ellipsis">{f.name}</div><div className="muted" style={{ fontSize: 12 }}>{fmtBytes(f.size)}</div></span></div>
         ))}
       </div>
-      <input className="input" placeholder="Add a caption" value={caption} onChange={(e) => setCaption(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && go()} autoFocus />
+      <input className="input" placeholder="Add a caption" value={caption} onChange={(e) => setCaption(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && go()} autoFocus={!matchMedia('(pointer: coarse)').matches} />
       {visual && (
         <>
           <div className="setting"><div className="grow">HD quality<div className="sd">Larger file, sharper photo</div></div><Toggle on={hd} onChange={setHd} label="HD quality" /></div>

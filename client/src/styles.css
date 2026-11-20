@@ -326,8 +326,8 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 .poll-opt .top { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .poll-opt .check { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid currentColor; display: grid; place-items: center; opacity: 0.8; flex-shrink: 0; }
 .poll-opt .check.sq { border-radius: 4px; }
-.poll-opt .bar { height: 4px; border-radius: 4px; background: currentColor; opacity: 0.15; margin: 6px 0 0 26px; position: relative; overflow: hidden; }
-.poll-opt .bar span { position: absolute; inset: 0 auto 0 0; background: currentColor; opacity: 1; border-radius: 4px; transition: width 0.4s var(--ease); }
+.poll-opt .bar { height: 4px; border-radius: 4px; background: color-mix(in srgb, currentColor 15%, transparent); margin: 6px 0 0 26px; position: relative; overflow: hidden; }
+.poll-opt .bar span { position: absolute; inset: 0 auto 0 0; background: currentColor; border-radius: 4px; transition: width 0.4s var(--ease); }
 .call-bubble { display: flex; align-items: center; gap: 10px; padding: 4px 2px; min-width: 190px; }
 .call-bubble .ci { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, 0.06); }
 .msg.out .call-bubble .ci { background: rgba(255, 255, 255, 0.1); }

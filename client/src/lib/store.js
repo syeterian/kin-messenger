@@ -121,6 +121,7 @@ async function init(me) {
   });
   purgeExpired();
   setInterval(purgeExpired, 30_000);
+  setInterval(pruneTyping, 2_000);
   setupPush();
 }
 
@@ -257,6 +258,12 @@ async function ingest(m, { live = false } = {}) {
     if (waiting) { pending.delete(rec.id); waiting.forEach(applyEvent); }
   }
   if (live && !rec.isEvent && rec.counts && rec.senderId !== state.me.id) notifyIncoming(rec);
+  // a message from someone ends their "typing..." right away
+  if (live && rec.senderId && state.typing[rec.chatId]?.[rec.senderId]) {
+    const typing = { ...state.typing, [rec.chatId]: { ...state.typing[rec.chatId] } };
+    delete typing[rec.chatId][rec.senderId];
+    setState({ typing });
+  }
   return rec;
 }
 
@@ -509,6 +516,19 @@ export async function postStatus(payload) {
   const envelopes = await sealForDevices(devices, rawKey, device.privateKey, id);
   await api('/statuses', { method: 'POST', body: { id, ct, iv, envelopes } });
   await loadStatuses();
+}
+
+// "typing..." expires if the other side goes quiet without sending "stopped"
+function pruneTyping() {
+  const t = Date.now();
+  let changed = false;
+  const typing = {};
+  for (const [chatId, users] of Object.entries(state.typing)) {
+    const keep = Object.fromEntries(Object.entries(users).filter(([, v]) => v.until > t));
+    if (Object.keys(keep).length !== Object.keys(users).length) changed = true;
+    typing[chatId] = keep;
+  }
+  if (changed) setState({ typing });
 }
 
 // ---------------- expiry ----------------

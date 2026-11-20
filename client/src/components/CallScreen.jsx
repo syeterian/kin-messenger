@@ -22,6 +22,15 @@ export default function CallScreen() {
     return () => clearInterval(t);
   }, [call?.status]);
   useEffect(() => { if (!call) setMini(false); }, [call]);
+  // When the buttons change (e.g. after tapping Answer), ignore taps briefly so the same
+  // tap can't also hit the button that appears in its place (Minimize).
+  const phase = call ? `${call.direction}-${call.status === 'ringing' ? 'ring' : 'live'}` : '';
+  const [guard, setGuard] = useState(false);
+  useEffect(() => {
+    setGuard(true);
+    const t = setTimeout(() => setGuard(false), 700);
+    return () => clearTimeout(t);
+  }, [phase]);
   if (!call) return null;
   const peer = users[call.peerId];
   const remoteVideo = call.remoteStream?.getVideoTracks().some((t) => t.enabled && t.readyState === 'live');
@@ -47,7 +56,7 @@ export default function CallScreen() {
         <p>{statusText}</p>
         <p style={{ display: 'inline-flex', gap: 6, alignItems: 'center', fontSize: 12 }}><LockKey size={12} weight="bold" /> End-to-end encrypted</p>
       </div>
-      <div className="controls">
+      <div className="controls" style={guard && phase.endsWith('live') ? { pointerEvents: 'none' } : undefined}>
         {call.direction === 'in' && call.status === 'ringing' ? (
           <>
             <button className="end" onClick={declineCall} aria-label="Decline"><PhoneDisconnect size={26} weight="fill" /></button>
