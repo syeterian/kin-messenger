@@ -3,6 +3,7 @@ import { NotePencil, MagnifyingGlass, Archive, PushPin, BellSlash, Checks, Check
 import { useStore, openChat, openDirect, setChatState, previewText, searchMessages, clearChat } from '../lib/store.js';
 import { Avatar, Popover, MenuItem, listTime, useChatTitle } from './ui.jsx';
 import NewChat from './NewChat.jsx';
+import { useBackHandler } from '../lib/native.js';
 
 const FILTERS = [['all', 'All'], ['unread', 'Unread'], ['groups', 'Groups'], ['pinned', 'Pinned']];
 
@@ -15,6 +16,7 @@ export default function ChatList() {
   const [filter, setFilter] = useState('all');
   const [showArchived, setShowArchived] = useState(false);
   const [newChat, setNewChat] = useState(false);
+  useBackHandler(showArchived || !!q, () => (q ? setQ('') : setShowArchived(false)));
 
   const rows = useMemo(() => {
     return Object.values(chats).filter((c) => c.state).map((c) => {

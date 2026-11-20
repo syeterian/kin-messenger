@@ -8,7 +8,7 @@ import { startCall } from '../lib/calls.js';
 import { Avatar, Popover, MenuItem, Modal, dayLabel, lastSeenText, useChatTitle, timeOf } from './ui.jsx';
 import Message, { useMediaUrl } from './Message.jsx';
 import Composer from './Composer.jsx';
-import { saveBlob, saveUrl } from '../lib/native.js';
+import { saveBlob, saveUrl, useBackHandler } from '../lib/native.js';
 import { toast } from '../lib/store.js';
 import ChatInfo from './ChatInfo.jsx';
 
@@ -80,6 +80,13 @@ export default function ChatView({ chatId }) {
     if (b) setNewCount(0);
   };
   const toBottom = () => { scroller.current.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' }); setNewCount(0); };
+
+  useBackHandler(true, () => {
+    if (selected) setSelected(null);
+    else if (search) setSearch(null);
+    else if (editing || reply) { setEditing(null); setReply(null); }
+    else openChat(null);
+  });
 
   const pinned = useMemo(() => list.filter((m) => m.pinned && !m.deleted).sort((a, b) => b.pinned - a.pinned)[0], [list]);
 

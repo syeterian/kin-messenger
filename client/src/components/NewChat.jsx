@@ -3,6 +3,7 @@ import { ArrowLeft, UsersThree, UserPlus, MagnifyingGlass, Check, ArrowRight } f
 import { useStore, openChat, openDirect, createGroup, toast } from '../lib/store.js';
 import { Avatar } from './ui.jsx';
 import { InviteModal } from './Settings.jsx';
+import { useBackHandler } from '../lib/native.js';
 
 export default function NewChat({ onClose }) {
   const users = useStore((s) => s.users);
@@ -12,6 +13,7 @@ export default function NewChat({ onClose }) {
   const [sel, setSel] = useState([]);
   const [name, setName] = useState('');
   const [invite, setInvite] = useState(false);
+  useBackHandler(true, () => (mode === 'name' ? setMode('group') : mode === 'group' ? (setMode('pick'), setSel([])) : onClose()));
   const people = Object.values(users).filter((u) => !u.disabled && u.displayName.toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => (a.id === me.id) - (b.id === me.id) || a.displayName.localeCompare(b.displayName));
 

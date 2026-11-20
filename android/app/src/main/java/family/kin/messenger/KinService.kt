@@ -62,7 +62,7 @@ class KinService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
     private val http = OkHttpClient.Builder().pingInterval(25, TimeUnit.SECONDS).connectTimeout(15, TimeUnit.SECONDS).build()
-    private var ws: WebSocket? = null
+    @Volatile private var ws: WebSocket? = null
     private var backoff = 2_000L
     private var stopped = false
     private var meId: String? = null
@@ -108,19 +108,24 @@ class KinService : Service() {
         val c = cookie()
         if (c.isNullOrBlank()) { stopSelf(); return }
         val wsUrl = base.replaceFirst("http", "ws") + "/ws?bg=1"
+        ws?.cancel()
         ws = http.newWebSocket(Request.Builder().url(wsUrl).header("Cookie", c).build(), object : WebSocketListener() {
+            // Callbacks from a replaced (stale) connection are ignored, so there is only ever one.
             override fun onOpen(webSocket: WebSocket, response: Response) {
+                if (webSocket !== ws) return
                 backoff = 2_000L
                 io.execute { refreshDirectory() }
             }
             override fun onMessage(webSocket: WebSocket, text: String) {
+                if (webSocket !== ws) return
                 io.execute { runCatching { handle(JSONObject(text)) } }
             }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                if (webSocket !== ws) return
                 if (response?.code == 401) { main.post { stopSelf() }; return }
                 retry()
             }
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { retry() }
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { if (webSocket === ws) retry() }
         })
     }
 
@@ -134,9 +139,12 @@ class KinService : Service() {
     private fun watchNetwork() {
         val cm = getSystemService(ConnectivityManager::class.java) ?: return
         netCallback = object : ConnectivityManager.NetworkCallback() {
+            private var first = true
             override fun onAvailable(network: Network) {
+                // Android reports the current network right away on registration; ignore that one.
+                if (first) { first = false; return }
                 backoff = 2_000L
-                main.post { ws?.cancel(); main.removeCallbacksAndMessages(null); connect() }
+                main.post { main.removeCallbacksAndMessages(null); connect() }
             }
         }.also { runCatching { cm.registerDefaultNetworkCallback(it) } }
     }
@@ -164,8 +172,12 @@ class KinService : Service() {
         }
     }
 
+    private val seen = LinkedHashSet<String>()
+
     private fun onMessage(m: JSONObject) {
         if (m.optString("kind") != "e2e" || !m.optBoolean("counts")) return
+        if (!seen.add(m.optString("id"))) return
+        if (seen.size > 500) seen.remove(seen.first())
         val sender = m.optString("senderId")
         if (meId == null) refreshDirectory()
         if (sender == meId) return

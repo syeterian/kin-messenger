@@ -9,11 +9,12 @@ import { hashPin } from '../lib/crypto.js';
 import { uploadPublic, prepareImage } from '../lib/media.js';
 import { Avatar, Modal, Toggle, listTime, useChatTitle } from './ui.jsx';
 import { squareCrop } from './ChatInfo.jsx';
-import { notificationStatus } from '../lib/native.js';
+import { notificationStatus, useBackHandler } from '../lib/native.js';
 
 export default function Settings() {
   const me = useStore((s) => s.me);
   const [page, setPage] = useState(null);
+  useBackHandler(!!page, () => setPage(null));
   const pages = { profile: Profile, privacy: Privacy, notifications: Notifications, chats: Chats, devices: DevicesPage, invites: Invites, starred: Starred, admin: Admin, security: Security };
   const Page = page && pages[page];
   if (Page) {

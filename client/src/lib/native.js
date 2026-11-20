@@ -1,6 +1,28 @@
 // Bridge to the native Android app (window.KinNative is injected by the app's WebView).
 // Everything degrades gracefully in a normal browser.
+import { useEffect, useRef } from 'react';
+
 const N = typeof window !== 'undefined' ? window.KinNative : undefined;
+
+// ---------- Back button: a stack of "go back one step" handlers ----------
+const backStack = [];
+/** While `active`, the phone's Back button runs `fn` (most recently opened screen wins). */
+export function useBackHandler(active, fn) {
+  const ref = useRef(fn);
+  ref.current = fn;
+  useEffect(() => {
+    if (!active) return undefined;
+    const h = () => ref.current();
+    backStack.push(h);
+    return () => { const i = backStack.lastIndexOf(h); if (i >= 0) backStack.splice(i, 1); };
+  }, [active]);
+}
+export function runBack() {
+  const h = backStack[backStack.length - 1];
+  if (!h) return false;
+  h();
+  return true;
+}
 
 export const isNative = !!N;
 

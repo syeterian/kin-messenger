@@ -10,14 +10,18 @@ import Settings from './components/Settings.jsx';
 import CallScreen from './components/CallScreen.jsx';
 import Lock, { useAppLock } from './components/Lock.jsx';
 import { Toast } from './components/ui.jsx';
-import { setNativeTheme } from './lib/native.js';
+import { setNativeTheme, runBack, useBackHandler } from './lib/native.js';
 import { getState } from './lib/store.js';
 
 // Hooks the Android app calls: back button and "open this chat" from a notification.
 window.kinOpenChat = (id) => { if (getState().phase === 'ready') openChat(id); else history.replaceState(null, '', `/?chat=${encodeURIComponent(id)}`); };
 window.kinBack = () => {
-  const overlay = document.querySelector('.viewer, .story, .status-compose, .scrim, .side');
-  if (overlay) { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); overlay.querySelector('[aria-label="Close"]')?.click(); return true; }
+  // 1) menus, dialogs, viewers and side panels close first
+  if (document.querySelector('.popover, .scrim')) { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return true; }
+  const overlay = document.querySelector('.viewer, .story, .status-compose, .side');
+  if (overlay) { overlay.querySelector('[aria-label="Close"]')?.click(); return true; }
+  // 2) then whatever screen registered last (search, sub-pages, the open chat, other tabs)
+  if (runBack()) return true;
   if (getState().activeChat) { openChat(null); return true; }
   return false;
 };
@@ -55,6 +59,8 @@ export default function App() {
   const chats = useStore((s) => s.chats);
   const [tab, setTab] = useState('chats');
   const locked = useAppLock();
+  // Back from Updates/Calls/Settings returns to Chats before leaving the app
+  useBackHandler(tab !== 'chats', () => setTab('chats'));
 
   useEffect(() => {
     if (phase !== 'ready') return;
