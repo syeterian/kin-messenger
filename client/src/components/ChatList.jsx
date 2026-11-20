@@ -4,6 +4,7 @@ import { useStore, openChat, openDirect, setChatState, previewText, searchMessag
 import { Avatar, Popover, MenuItem, listTime, useChatTitle } from './ui.jsx';
 import NewChat from './NewChat.jsx';
 import { useBackHandler } from '../lib/native.js';
+import { IosInstallBanner } from './IosGuide.jsx';
 
 const FILTERS = [['all', 'All'], ['unread', 'Unread'], ['groups', 'Groups'], ['pinned', 'Pinned']];
 
@@ -54,6 +55,7 @@ export default function ChatList() {
           ) : <h1>Chats</h1>}
           <button className="icon-btn" onClick={() => setNewChat(true)} title="New chat" aria-label="New chat"><NotePencil size={22} weight="bold" /></button>
         </div>
+        <IosInstallBanner />
         <label className="search">
           <MagnifyingGlass size={16} weight="bold" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search chats and messages" aria-label="Search" />

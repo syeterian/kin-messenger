@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { LockKey, UsersThree, ShieldCheck, EyeSlash } from '@phosphor-icons/react';
+import { LockKey, UsersThree, ShieldCheck, EyeSlash, ClipboardText } from '@phosphor-icons/react';
 import { authenticate, useStore } from '../lib/store.js';
 import { api } from '../lib/api.js';
+import IosGuide, { needsIOSInstall, isIOS } from './IosGuide.jsx';
 
 export default function Auth() {
   const boot = useStore((s) => s.bootstrap);
@@ -11,7 +12,17 @@ export default function Auth() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [inviter, setInviter] = useState('');
+  // iPhone in Safari: show "add to Home Screen first" steps instead of the form (setup of the very first admin excepted)
+  const [skipIosGuide, setSkipIosGuide] = useState(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const canPaste = isIOS && !!navigator.clipboard?.readText;
+  async function pasteInvite() {
+    try {
+      const t = (await navigator.clipboard.readText()).trim();
+      const m = t.match(/[A-Z0-9]{5}-[A-Z0-9]{5}/i);
+      if (m) setForm((f) => ({ ...f, invite: m[0].toUpperCase() }));
+    } catch { /* paste refused */ }
+  }
 
   useEffect(() => {
     if (mode !== 'register' || form.invite.length < 11) return setInviter('');
@@ -52,6 +63,11 @@ export default function Auth() {
         </div>
       </div>
       <div className="auth-form">
+        {needsIOSInstall && !skipIosGuide && mode !== 'setup' ? (
+          <div className="auth-card fade-in">
+            <IosGuide invite={form.invite.trim().toUpperCase()} inviter={inviter} onContinue={() => setSkipIosGuide(true)} />
+          </div>
+        ) : (
         <form className="auth-card fade-in" onSubmit={submit}>
           <h2>{mode === 'setup' ? 'Set up your family space' : mode === 'register' ? 'Join with an invite' : 'Welcome back'}</h2>
           <p className="muted" style={{ margin: 0 }}>
@@ -61,7 +77,10 @@ export default function Auth() {
           </p>
           {mode === 'register' && (
             <label className="field"><span>Invite code</span>
-              <input className="input mono" value={form.invite} onChange={set('invite')} placeholder="ABCDE-FGHJK" autoCapitalize="characters" required />
+              <div className="row" style={{ gap: 8 }}>
+                <input className="input mono" value={form.invite} onChange={set('invite')} placeholder="ABCDE-FGHJK" autoCapitalize="characters" required />
+                {canPaste && <button type="button" className="btn ghost" onClick={pasteInvite} style={{ flexShrink: 0 }}><ClipboardText size={16} weight="bold" /> Paste</button>}
+              </div>
             </label>
           )}
           {mode !== 'login' && (
@@ -86,6 +105,7 @@ export default function Auth() {
             Each device gets its own encryption key. Signing in on a new device starts its history fresh, and older messages stay on the devices that received them.
           </p>
         </form>
+        )}
       </div>
     </div>
   );

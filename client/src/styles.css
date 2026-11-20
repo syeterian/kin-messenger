@@ -509,3 +509,17 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
   .auth-side h1 { font-size: 38px; }
 }
 .fade-in { animation: rise 0.6s var(--ease) both; }
+
+/* ---------- iPhone install guide ---------- */
+.ios-guide { display: flex; flex-direction: column; gap: 10px; }
+.ios-guide p { margin: 0; line-height: 1.5; }
+.ios-head { display: flex; align-items: center; gap: 10px; font-size: 20px; color: var(--ink); letter-spacing: -0.01em; }
+.ios-steps { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; }
+.ios-step { display: flex; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); line-height: 1.5; }
+.ios-n { width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: var(--canvas); display: grid; place-items: center; font-size: 13px; font-weight: 600; flex-shrink: 0; margin-top: 1px; }
+.ios-ico { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; background: var(--pale-blue); color: var(--blue); vertical-align: middle; margin: 0 2px; }
+.ios-code { font-size: 18px; letter-spacing: 0.06em; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+.ios-skip { color: var(--muted); font-size: 13px; text-decoration: underline; padding: 8px 0; align-self: flex-start; }
+.ios-banner { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 10px; background: var(--pale-blue); color: var(--blue); font-size: 13px; line-height: 1.45; }
+.ios-banner b { display: block; font-size: 14px; margin-bottom: 2px; }
+.ios-banner .icon-btn { width: 28px; height: 28px; color: inherit; }
