@@ -154,7 +154,7 @@ callHandlers.add(async (e) => {
     const chat = Object.values(getState().chats).find((x) => x.type === 'direct' && x.members.some((m) => m.userId === e.from));
     setState({ call: { id: d.callId, chatId: chat?.id, peerId: e.from, video: !!d.video, direction: 'in', status: 'ringing', muted: false, cameraOff: !d.video } });
     ring(true);
-    if (document.visibilityState !== 'visible' && Notification?.permission === 'granted') {
+    if (document.visibilityState !== 'visible' && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
       const name = getState().users[e.from]?.displayName || 'Someone';
       navigator.serviceWorker?.ready.then((r) => r.showNotification(`Incoming ${d.video ? 'video' : 'voice'} call`, { body: name, tag: 'call', requireInteraction: true }));
     }

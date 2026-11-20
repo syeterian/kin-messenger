@@ -5,6 +5,8 @@ import {
 } from '@phosphor-icons/react';
 import { useStore, getState, react, toggleStar, pinMessage, deleteForMe, deleteForEveryone, vote, markViewed, resend, openDirect, openChat, previewText } from '../lib/store.js';
 import { mediaUrl, fmtBytes, fmtDur } from '../lib/media.js';
+import { saveUrl } from '../lib/native.js';
+import { toast } from '../lib/store.js';
 import { Popover, MenuItem, QUICK, EmojiPanel, RichText, timeOf, isOnlyEmoji, Avatar } from './ui.jsx';
 
 const NAME_TONES = ['#9F2F2D', '#1F6C9F', '#346538', '#956400', '#6A4C93', '#8A5A2B', '#2F6F6A'];
@@ -73,9 +75,7 @@ function FileCard({ media }) {
   async function download() {
     setBusy(true);
     try {
-      const url = await mediaUrl(media);
-      const a = document.createElement('a');
-      a.href = url; a.download = media.name || 'file'; a.click();
+      if (await saveUrl(await mediaUrl(media), media.name || 'file')) toast(`Saved ${media.name || 'file'} to Downloads`);
     } catch (e) { alert(e.message); }
     setBusy(false);
   }

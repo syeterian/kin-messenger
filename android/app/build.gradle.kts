@@ -1,10 +1,10 @@
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.android")
 }
 
-// The address of your Kin server. Change it here (or set KIN_URL in CI) if the server moves.
-val kinUrl = System.getenv("KIN_URL") ?: "https://163-192-60-5.sslip.io"
-val kinHost = kinUrl.removePrefix("https://").trimEnd('/')
+// Your live Kin server. Change it here (or set KIN_URL in CI) if the server moves.
+val kinUrl = (System.getenv("KIN_URL") ?: "https://163-192-60-5.sslip.io").trimEnd('/')
 val buildNumber = (System.getenv("VERSION_CODE") ?: "1").toInt()
 val keystorePath: String? = System.getenv("KEYSTORE_FILE")
 
@@ -17,11 +17,26 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = buildNumber
-        versionName = "1.0.$buildNumber"
-        manifestPlaceholders["kinUrl"] = "$kinUrl/"
-        manifestPlaceholders["kinHost"] = kinHost
-        resValue("string", "asset_statements",
-            """[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"web","site":"$kinUrl"}}]""")
+        versionName = "2.0.$buildNumber"
+    }
+
+    flavorDimensions += "server"
+    productFlavors {
+        // The real app, talking to your live server.
+        create("live") {
+            dimension = "server"
+            buildConfigField("String", "KIN_URL", "\"$kinUrl\"")
+            resValue("string", "app_name", "Kin")
+        }
+        // A separate test app ("Kin Local") that talks to a test server on the PC over USB
+        // (adb reverse). It installs next to the real app and never touches real accounts.
+        create("local") {
+            dimension = "server"
+            applicationIdSuffix = ".local"
+            versionNameSuffix = "-local"
+            buildConfigField("String", "KIN_URL", "\"http://localhost:5321\"")
+            resValue("string", "app_name", "Kin Local")
+        }
     }
 
     signingConfigs {
@@ -43,14 +58,17 @@ android {
         }
     }
 
+    buildFeatures { buildConfig = true }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    kotlinOptions { jvmTarget = "17" }
 }
 
 dependencies {
-    // Trusted Web Activity: runs Kin in Chrome's engine full-screen, with camera, mic,
-    // downloads and push notifications working like the website.
-    implementation("com.google.androidbrowserhelper:androidbrowserhelper:2.5.0")
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.activity:activity-ktx:1.9.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 }

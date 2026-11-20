@@ -30,22 +30,29 @@ jobs:
           KS: ${{ secrets.KEYSTORE_B64 }}
         run: echo "$KS" | base64 -d > "$RUNNER_TEMP/kin-release.p12"
 
-      - name: Build release APK
+      - name: Build release APKs (Kin + Kin Local test build)
         env:
           KEYSTORE_FILE: ${{ runner.temp }}/kin-release.p12
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           VERSION_CODE: ${{ github.run_number }}
         run: |
-          gradle :app:assembleRelease --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk "../Kin-1.0.${{ github.run_number }}.apk"
+          gradle :app:assembleLiveRelease :app:assembleLocalRelease --stacktrace
+          cp app/build/outputs/apk/live/release/app-live-release.apk "../Kin-2.0.${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/local/release/app-local-release.apk "../KinLocal-test-2.0.${{ github.run_number }}.apk"
 
-      - name: Check signature matches the website's app link
+      - name: Show signing certificate
         run: |
           APKSIGNER=$(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1)
-          $APKSIGNER verify --print-certs ../Kin-*.apk | grep -i "SHA-256"
+          $APKSIGNER verify --print-certs ../Kin-2.0.*.apk | grep -i "SHA-256"
 
       - uses: actions/upload-artifact@v4
         with:
           name: Kin-apk
-          path: Kin-*.apk
+          path: Kin-2.0.*.apk
           retention-days: 30
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KinLocal-test-apk
+          path: KinLocal-test-*.apk
+          retention-days: 7

@@ -1,7 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Kin</string>
     <color name="canvas">#F7F6F3</color>
     <color name="canvas_dark">#151514</color>
     <color name="ink">#111111</color>
+    <color name="bg">@color/canvas</color>
+
+    <style name="Theme.Kin" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorAccent">@color/ink</item>
+    </style>
 </resources>

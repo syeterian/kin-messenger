@@ -9,6 +9,7 @@ import { hashPin } from '../lib/crypto.js';
 import { uploadPublic, prepareImage } from '../lib/media.js';
 import { Avatar, Modal, Toggle, listTime, useChatTitle } from './ui.jsx';
 import { squareCrop } from './ChatInfo.jsx';
+import { notificationStatus } from '../lib/native.js';
 
 export default function Settings() {
   const me = useStore((s) => s.me);
@@ -156,11 +157,18 @@ function PinModal({ onClose }) {
 }
 
 function Notifications() {
-  const [perm, setPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
+  const [perm, setPerm] = useState(notificationStatus);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    // re-check when coming back from Android settings
+    const vis = () => document.visibilityState === 'visible' && setPerm(notificationStatus());
+    document.addEventListener('visibilitychange', vis);
+    return () => document.removeEventListener('visibilitychange', vis);
+  }, []);
   return (
     <div>
-      <div className="setting"><span className="grow">Notifications on this device<div className="sd">{perm === 'granted' ? 'On' : perm === 'denied' ? 'Blocked in browser settings' : perm === 'unsupported' ? 'Not supported here. On iPhone, add Kin to the Home Screen first.' : 'Off'}</div></span>
-        {perm !== 'granted' && perm !== 'unsupported' && <button className="btn sm" onClick={async () => { await enableNotifications(); setPerm(Notification.permission); }}>Turn on</button>}
+      <div className="setting"><span className="grow">Notifications on this device<div className="sd">{perm === 'granted' ? 'On' : perm === 'denied' ? 'Blocked' : perm === 'unsupported' ? 'Not supported here. On iPhone, add Kin to the Home Screen first.' : 'Off'}</div></span>
+        {perm !== 'granted' && perm !== 'unsupported' && <button className="btn sm" disabled={busy} onClick={async () => { setBusy(true); await enableNotifications(); setPerm(notificationStatus()); setBusy(false); }}>Turn on</button>}
       </div>
       {perm === 'denied' && (
         <p className="err" style={{ fontSize: 13 }}>

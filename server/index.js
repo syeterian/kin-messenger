@@ -677,18 +677,29 @@ server.on('upgrade', (req, socket, head) => {
   if (!req.url.startsWith('/ws')) return socket.destroy();
   const s = sessionFrom(req.headers.cookie);
   if (!s) { socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n'); return socket.destroy(); }
-  wss.handleUpgrade(req, socket, head, (ws) => onConnect(ws, s));
+  const bg = /[?&]bg=1\b/.test(req.url);
+  wss.handleUpgrade(req, socket, head, (ws) => onConnect(ws, s, bg));
 });
 
-function onConnect(ws, s) {
+// A user is "online" only while a foreground app/browser is connected. The Android app's
+// notification service keeps a background socket (bg) that must not count as online.
+const isForeground = (userId) => [...(sockets.get(userId) || [])].some((c) => !c.bg);
+// Ringing calls, so a phone that opens the app (e.g. from the call notification) still gets the offer.
+const pendingCalls = new Map(); // calleeUserId -> { out, at }
+
+function onConnect(ws, s, bg = false) {
   const userId = s.user_id;
-  const entry = { ws, deviceId: s.device_id };
+  const entry = { ws, deviceId: s.device_id, bg };
   if (!sockets.has(userId)) sockets.set(userId, new Set());
   sockets.get(userId).add(entry);
-  const wasOnline = online.has(userId);
-  online.add(userId);
-  run('UPDATE users SET last_seen = ? WHERE id = ?', now(), userId);
-  if (!wasOnline) broadcastUser(userId);
+  if (!bg) {
+    const wasOnline = online.has(userId);
+    online.add(userId);
+    run('UPDATE users SET last_seen = ? WHERE id = ?', now(), userId);
+    if (!wasOnline) broadcastUser(userId);
+    const pc = pendingCalls.get(userId);
+    if (pc && now() - pc.at < 45_000) setTimeout(() => ws.readyState === 1 && ws.send(JSON.stringify(pc.out)), 1500);
+  }
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
   ws.on('message', (raw) => {
@@ -702,6 +713,9 @@ function onConnect(ws, s) {
       if (get('SELECT 1 FROM blocks WHERE user_id = ? AND blocked_id = ?', m.to, userId)) return;
       if (!contactsOf(userId).includes(m.to) && m.to !== userId) return;
       const out = { type: 'call', from: userId, fromDevice: s.device_id, data: m.data };
+      const kind = m.data?.kind;
+      if (kind === 'offer') pendingCalls.set(m.to, { out, at: now() });
+      if (['end', 'decline', 'busy', 'answer'].includes(kind)) { pendingCalls.delete(m.to); pendingCalls.delete(userId); }
       if (m.toDevice) sendTo(m.to, out, (c) => c.deviceId === m.toDevice);
       else sendTo(m.to, out, (c) => c !== entry);
     } else if (m.type === 'ping') {
@@ -711,8 +725,8 @@ function onConnect(ws, s) {
   ws.on('close', () => {
     const set = sockets.get(userId);
     set?.delete(entry);
-    if (!set?.size) {
-      sockets.delete(userId);
+    if (!set?.size) sockets.delete(userId);
+    if (!bg && !isForeground(userId) && online.has(userId)) {
       online.delete(userId);
       run('UPDATE users SET last_seen = ? WHERE id = ?', now(), userId);
       broadcastUser(userId);

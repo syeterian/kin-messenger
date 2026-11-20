@@ -10,6 +10,17 @@ import Settings from './components/Settings.jsx';
 import CallScreen from './components/CallScreen.jsx';
 import Lock, { useAppLock } from './components/Lock.jsx';
 import { Toast } from './components/ui.jsx';
+import { setNativeTheme } from './lib/native.js';
+import { getState } from './lib/store.js';
+
+// Hooks the Android app calls: back button and "open this chat" from a notification.
+window.kinOpenChat = (id) => { if (getState().phase === 'ready') openChat(id); else history.replaceState(null, '', `/?chat=${encodeURIComponent(id)}`); };
+window.kinBack = () => {
+  const overlay = document.querySelector('.viewer, .story, .status-compose, .scrim, .side');
+  if (overlay) { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); overlay.querySelector('[aria-label="Close"]')?.click(); return true; }
+  if (getState().activeChat) { openChat(null); return true; }
+  return false;
+};
 
 function useTheme() {
   const settings = useStore((s) => s.settings);
@@ -18,6 +29,7 @@ function useTheme() {
     const apply = () => {
       const dark = settings.theme === 'dark' || (settings.theme === 'system' && mq.matches);
       document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      setNativeTheme(dark);
       document.documentElement.dataset.size = settings.textSize || 'm';
     };
     apply();

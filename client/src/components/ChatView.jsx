@@ -8,6 +8,8 @@ import { startCall } from '../lib/calls.js';
 import { Avatar, Popover, MenuItem, Modal, dayLabel, lastSeenText, useChatTitle, timeOf } from './ui.jsx';
 import Message, { useMediaUrl } from './Message.jsx';
 import Composer from './Composer.jsx';
+import { saveBlob, saveUrl } from '../lib/native.js';
+import { toast } from '../lib/store.js';
 import ChatInfo from './ChatInfo.jsx';
 
 export default function ChatView({ chatId }) {
@@ -110,10 +112,7 @@ export default function ChatView({ chatId }) {
   function exportChat() {
     const lines = list.map((m) => `[${new Date(m.createdAt).toLocaleString()}] ${m.kind === 'system' ? '' : `${m.senderId === me.id ? me.displayName : users[m.senderId]?.displayName}: `}${previewText(m)}`);
     const blob = new Blob([`Kin chat with ${title}\nExported ${new Date().toLocaleString()}\n\n${lines.join('\n')}`], { type: 'text/plain' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `Kin - ${title}.txt`;
-    a.click();
+    saveBlob(blob, `Kin - ${title}.txt`).then((ok) => ok && toast('Chat exported to Downloads'));
     setMenu(null);
   }
 
@@ -307,7 +306,7 @@ export function MediaViewer({ m, once, onClose, onForward }) {
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [onClose]);
-  const save = () => { const a = document.createElement('a'); a.href = url; a.download = media.name || `kin-${m.id}.${media.kind === 'video' ? 'mp4' : 'jpg'}`; a.click(); };
+  const save = () => saveUrl(url, media.name || `kin-${m.id}.${media.kind === 'video' ? 'mp4' : 'jpg'}`).then((ok) => ok && toast('Saved to Downloads'));
   return (
     <div className="viewer" onContextMenu={once ? (e) => e.preventDefault() : undefined}>
       <div className="vh">

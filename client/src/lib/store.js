@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { api, ApiError, connectSocket } from './api.js';
 import { kvGet, kvSet, putMessages, deleteMessages, allMessages, wipe } from './idb.js';
 import { generateDeviceKey, encryptPayload, sealForDevices, openPayload, randomId, resetCryptoCache } from './crypto.js';
+import { isNative, requestNativeNotifications, sessionChanged } from './native.js';
 
 // ---------------- tiny store ----------------
 const listeners = new Set();
@@ -98,6 +99,7 @@ export async function authenticate(mode, form) {
 export async function logout() {
   await api('/auth/logout', { method: 'POST' }).catch(() => {});
   socket?.close();
+  sessionChanged(false);
   await wipe();
   location.href = '/';
 }
@@ -114,11 +116,21 @@ async function init(me) {
   for (const m of local) byId.set(m.id, m);
   rebuildAll();
   setState({ phase: 'ready' });
+  sessionChanged(true);
   socket = connectSocket({
     onMessage: onSocket,
     onOpen: () => { setState({ connected: true }); sync(); loadStatuses(); retryFailed(); },
     onClose: () => setState({ connected: false }),
   });
+  if (isNative) {
+    // In the Android app, leave "online" when Kin is in the background (unless on a call).
+    let idle;
+    document.addEventListener('visibilitychange', () => {
+      clearTimeout(idle);
+      if (document.visibilityState === 'hidden') idle = setTimeout(() => { if (!state.call) socket?.suspend(); }, 20_000);
+      else { socket?.resume(); sync(); }
+    });
+  }
   purgeExpired();
   setInterval(purgeExpired, 30_000);
   setInterval(pruneTyping, 2_000);
@@ -563,7 +575,8 @@ function notifyIncoming(rec) {
   const visible = document.visibilityState === 'visible';
   if (visible && state.activeChat === rec.chatId) return;
   if (visible) { beep(740, 0.07); beep(988, 0.09); return; }
-  if (Notification?.permission !== 'granted') return;
+  // in the Android app the background service shows the notification
+  if (isNative || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   const sender = state.users[rec.senderId]?.displayName || 'Someone';
   const title = chat.type === 'group' ? chat.name : sender;
   const body = (chat.type === 'group' ? `${sender}: ` : '') + previewText(rec);
@@ -633,14 +646,22 @@ export const getMessage = (id) => byId.get(id);
 
 // ---------------- push ----------------
 async function setupPush() {
-  if (!('serviceWorker' in navigator)) return;
+  // The Android app shows notifications natively; web push is only for browsers.
+  if (isNative || !('serviceWorker' in navigator)) return;
   try {
     const reg = await navigator.serviceWorker.register('/sw.js');
     navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.chatId) openChat(e.data.chatId); });
-    if (Notification.permission === 'granted') await subscribePush(reg);
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') await subscribePush(reg);
   } catch (e) { console.warn('sw', e); }
 }
 export async function enableNotifications() {
+  if (isNative) {
+    const st = await requestNativeNotifications();
+    if (st !== 'granted') { toast('Notifications are off. Turn them on in Android Settings > Apps > Kin.'); return false; }
+    toast('Notifications on');
+    return true;
+  }
+  if (typeof Notification === 'undefined') { toast('This browser does not support notifications'); return false; }
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') { toast('Notifications are blocked in this browser'); return false; }
   const reg = await navigator.serviceWorker.ready;
