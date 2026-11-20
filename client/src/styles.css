@@ -198,7 +198,8 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 
 /* ---------- chat list ---------- */
 .filters { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
-.list { flex: 1; min-height: 0; }
+.list { flex: 1; min-height: 0; overflow-x: hidden; }
+.chat-row .grow, .chat-row .preview, .chat-row .preview > span { min-width: 0; }
 .chat-row {
   display: flex; align-items: center; gap: 12px; padding: 10px 16px; width: 100%; text-align: left;
   transition: background 0.12s; position: relative;

@@ -40,7 +40,8 @@ class KinService : Service() {
     companion object {
         private const val CH_SERVICE = "kin.service"
         private const val CH_MESSAGES = "kin.messages"
-        private const val CH_CALLS = "kin.calls"
+        // v2: the Kin ringtone. Android never changes a channel's sound after creation, so it's a new channel.
+        private const val CH_CALLS = "kin.calls.v2"
         private const val ID_SERVICE = 1
         private const val ID_CALL = 2
         private val unread = HashMap<String, Int>()
@@ -266,10 +267,12 @@ class KinService : Service() {
             description = "New messages from family and friends"
             enableVibration(true)
         })
+        nm.deleteNotificationChannel("kin.calls")
         nm.createNotificationChannel(NotificationChannel(CH_CALLS, "Calls", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Incoming voice and video calls"
+            description = "Incoming voice and video calls (Kin ringtone)"
             enableVibration(true)
-            setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
+            vibrationPattern = longArrayOf(0, 400, 200, 400, 1400)
+            setSound(android.net.Uri.parse("android.resource://$packageName/${R.raw.kin_ring}"),
                 AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
         })
     }

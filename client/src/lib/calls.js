@@ -3,6 +3,7 @@
 import { api } from './api.js';
 import { getState, setState, callHandlers, sendSignal, send, toast, beep } from './store.js';
 import { randomId } from './crypto.js';
+import { isNative } from './native.js';
 
 let pc = null;
 let local = null;
@@ -19,13 +20,33 @@ async function ice() {
   return iceServers;
 }
 
+// Kin's own ringtone (incoming) and ringback (outgoing): original sounds in /public.
+let ringAudio = null;
 function ring(incoming) {
-  clearInterval(ringTimer);
-  const tone = () => (incoming ? (beep(660, 0.25, 0.06), setTimeout(() => beep(880, 0.25, 0.06), 300)) : beep(440, 0.4, 0.03));
-  tone();
-  ringTimer = setInterval(tone, incoming ? 2000 : 3000);
+  stopRing();
+  // In the Android app with Kin in the background, the native call notification rings instead.
+  if (incoming && isNative && document.visibilityState === 'hidden') return;
+  ringAudio = new Audio(incoming ? '/ring.mp3' : '/ringback.mp3');
+  ringAudio.loop = true;
+  ringAudio.volume = incoming ? 1 : 0.6;
+  ringAudio.play().catch(() => {
+    // autoplay blocked (no tap yet): fall back to synth beeps
+    const tone = () => (incoming ? (beep(784, 0.2, 0.06), setTimeout(() => beep(1175, 0.25, 0.06), 260)) : beep(440, 0.4, 0.03));
+    tone();
+    ringTimer = setInterval(tone, incoming ? 2400 : 3000);
+  });
+  if (incoming && navigator.vibrate) {
+    navigator.vibrate([400, 200, 400, 1400]);
+    vibrateTimer = setInterval(() => navigator.vibrate([400, 200, 400, 1400]), 2400);
+  }
 }
-const stopRing = () => clearInterval(ringTimer);
+let vibrateTimer = null;
+function stopRing() {
+  clearInterval(ringTimer);
+  clearInterval(vibrateTimer);
+  navigator.vibrate?.(0);
+  if (ringAudio) { ringAudio.pause(); ringAudio.src = ''; ringAudio = null; }
+}
 
 async function makePc(peerId, callId) {
   pc = new RTCPeerConnection({ iceServers: await ice() });
