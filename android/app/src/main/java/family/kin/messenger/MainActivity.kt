@@ -56,7 +56,13 @@ class MainActivity : ComponentActivity() {
     private var pendingGeo: Pair<String, GeolocationPermissions.Callback>? = null
 
     private val fileLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        fileCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data))
+        val uris = mutableListOf<Uri>()
+        if (r.resultCode == RESULT_OK) {
+            val clip = r.data?.clipData
+            if (clip != null) for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let { uris += it }
+            else r.data?.data?.let { uris += it }
+        }
+        fileCallback?.onReceiveValue(if (uris.isEmpty()) null else uris.toTypedArray())
         fileCallback = null
     }
 
@@ -333,10 +339,17 @@ class MainActivity : ComponentActivity() {
             fileCallback?.onReceiveValue(null)
             fileCallback = callback
             return try {
-                val intent = params.createIntent()
-                if (params.mode == FileChooserParams.MODE_OPEN_MULTIPLE) intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                val accept = params.acceptTypes.filter { it.isNotBlank() }
-                if (accept.size > 1) { intent.type = "*/*"; intent.putExtra(Intent.EXTRA_MIME_TYPES, accept.toTypedArray()) }
+                // The page's accept="image/*,video/*" arrives as ONE comma-joined string; Android needs
+                // separate MIME types, otherwise the picker gets an invalid type and returns nothing.
+                val accept = params.acceptTypes.flatMap { it.split(",") }.map { it.trim() }.filter { it.contains("/") }
+                val multiple = params.mode == FileChooserParams.MODE_OPEN_MULTIPLE
+                val intent = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE)
+                when {
+                    accept.isEmpty() -> intent.type = "*/*"
+                    accept.size == 1 -> intent.type = accept[0]
+                    else -> { intent.type = "*/*"; intent.putExtra(Intent.EXTRA_MIME_TYPES, accept.toTypedArray()) }
+                }
+                if (multiple) intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                 // Camera button ("capture"): take a full-size photo directly.
                 if (params.isCaptureEnabled && accept.any { it.startsWith("image") }) {
                     val dir = File(cacheDir, "camera").apply { mkdirs() }

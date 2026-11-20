@@ -587,7 +587,7 @@ export function previewText(m) {
   if (!m) return '';
   if (m.deleted) return 'This message was deleted';
   if (m.kind === 'system') return systemText(m);
-  if (m.err) return 'Waiting for this message';
+  if (m.err) return 'Sent before you signed in on this phone';
   const p = m.p || {};
   const text = m.edited?.text ?? p.text;
   switch (p.t) {

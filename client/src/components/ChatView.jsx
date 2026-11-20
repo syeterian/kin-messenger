@@ -165,7 +165,7 @@ export default function ChatView({ chatId }) {
               <button className="icon-btn" onClick={() => startCall(chat.id, other.id, false)} title="Voice call" aria-label="Voice call"><Phone size={20} weight="bold" /></button>
             </>
           )}
-          <button className="icon-btn" onClick={() => setSearch(search ? null : { q: '', hits: [], i: 0 })} title="Search" aria-label="Search in chat"><MagnifyingGlass size={20} weight="bold" /></button>
+          <button className="icon-btn hide-narrow" onClick={() => setSearch(search ? null : { q: '', hits: [], i: 0 })} title="Search" aria-label="Search in chat"><MagnifyingGlass size={20} weight="bold" /></button>
           <button className="icon-btn" onClick={(e) => setMenu(e.currentTarget)} aria-label="Chat menu"><DotsThreeVertical size={22} weight="bold" /></button>
         </div>
       )}
@@ -199,6 +199,7 @@ export default function ChatView({ chatId }) {
       {menu && (
         <Popover anchor={menu} onClose={() => setMenu(null)} align="end">
           <MenuItem icon={Info} onClick={() => { setInfo(true); setMenu(null); }}>{isGroup ? 'Group info' : 'Contact info'}</MenuItem>
+          <MenuItem icon={MagnifyingGlass} onClick={() => { setSearch({ q: '', hits: [], i: 0 }); setMenu(null); }}>Search</MenuItem>
           <MenuItem icon={CheckSquare} onClick={() => { setSelected(new Set()); setMenu(null); }}>Select messages</MenuItem>
           <MenuItem icon={BellSlash} onClick={() => { setChatState(chatId, { mutedUntil: muted ? 0 : Date.now() + 8 * 3600e3 }); setMenu(null); }}>{muted ? 'Unmute notifications' : 'Mute for 8 hours'}</MenuItem>
           <MenuItem icon={Timer} onClick={(e) => { setDisMenu(menu); setMenu(null); void e; }}>Disappearing messages</MenuItem>
