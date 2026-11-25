@@ -94,7 +94,7 @@ function Profile() {
       </div>
       <label className="field"><span>Name</span><input className="input" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== me.displayName && patchMe({ displayName: name })} /></label>
       <label className="field"><span>About</span><input className="input" value={about} maxLength={140} onChange={(e) => setAbout(e.target.value)} onBlur={() => about !== me.about && patchMe({ about })} /></label>
-      <div className="field"><span>Birthday (only month and day, so family gets a reminder)</span><BirthdayPicker value={me.birthday || ''} onChange={(v) => patchMe({ birthday: v })} /></div>
+      <div className="field"><span>Birthday (month and day only)</span><BirthdayPicker value={me.birthday || ''} onChange={(v) => patchMe({ birthday: v })} /></div>
       <label className="field"><span>Username</span><input className="input mono" value={`@${me.username}`} disabled /></label>
       <button className="btn ghost" onClick={() => setPw({ current: '', next: '' })}><Key size={16} weight="bold" /> Change password</button>
       {pw && (

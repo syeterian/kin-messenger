@@ -38,9 +38,10 @@ export function GifPanel({ onPick }) {
         <MagnifyingGlass size={15} weight="bold" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search GIFs" />
       </label>
+      {err && <div className="muted" style={{ padding: '8px 12px', fontSize: 13, lineHeight: 1.5 }}>{err}</div>}
+      {items === null && <div className="muted" style={{ padding: '8px 12px', fontSize: 13 }}>Loading...</div>}
+      {!err && items?.length === 0 && <div className="muted" style={{ padding: '8px 12px', fontSize: 13 }}>No GIFs found</div>}
       <div className="gif-grid scroll">
-        {err && <div className="muted" style={{ padding: 12, fontSize: 13, gridColumn: '1 / -1' }}>{err}</div>}
-        {items === null && <div className="muted" style={{ padding: 12, fontSize: 13 }}>Loading...</div>}
         {items?.map((g) => (
           <button key={g.id} className="gif-tile" onClick={() => onPick(g)} title={g.title} style={{ aspectRatio: `${g.w}/${g.h}` }}>
             <img src={g.preview} alt={g.title || 'GIF'} loading="lazy" />
@@ -154,7 +155,7 @@ export function ScheduleModal({ chatId, initialText, onClose, onScheduled }) {
     ['In 1 hour', new Date(Date.now() + 3600e3)],
     ['Tonight 8:00 PM', at(20) > now ? at(20) : null],
     ['Tomorrow 9:00 AM', at(9, 0, 1)],
-    ['Tomorrow 12:00 AM', at(0, 0, 1)],
+    ['At midnight', at(0, 0, 1)],
   ].filter(([, d]) => d);
   const target = custom ? new Date(custom) : when;
   const ok = text.trim() && target && target.getTime() > Date.now() + 30000;
@@ -472,13 +473,15 @@ export function SosOverlay() {
   const me = useStore((s) => s.me);
   const [acked, setAcked] = useState(null);
   useEffect(() => { sosAcked().then(setAcked); }, []);
-  const active = acked && Object.values(msgs).flat().find((m) => m.p?.t === 'location' && m.p.sos && m.senderId !== me.id
-    && !m.liveStopped && m.p.until > Date.now() && !acked.includes(m.id));
+  const live = acked ? Object.values(msgs).flat().filter((m) => m.p?.t === 'location' && m.p.sos && m.senderId !== me.id
+    && !m.liveStopped && m.p.until > Date.now() && !acked.includes(m.id)) : [];
+  const active = live.sort((x, y) => y.createdAt - x.createdAt)[0];
   useSiren(!!active);
   if (!active) return null;
   const who = users[active.senderId]?.displayName || 'Someone';
   const last = active.liveLast || (Number.isFinite(active.p.lat) ? { lat: active.p.lat, lng: active.p.lng, at: active.createdAt } : null);
-  const ack = async () => { await ackSos(active.id); setAcked([...acked, active.id]); };
+  // one tap silences every open alert from this person
+  const ack = async () => { const ids = live.filter((m) => m.senderId === active.senderId).map((m) => m.id); for (const id of ids) await ackSos(id); setAcked([...acked, ...ids]); };
   return (
     <div className="sos-overlay" role="alertdialog" aria-label={`SOS from ${who}`}>
       <div className="sos-pulse"><Siren size={44} weight="fill" /></div>

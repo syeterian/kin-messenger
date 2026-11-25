@@ -179,6 +179,8 @@ class MainActivity : ComponentActivity() {
         isForeground = true
         web.onResume() // page becomes "visible" again
         KinService.clearMessageNotifications(this)
+        // Notifications may have been allowed from Android settings: make sure the background link runs.
+        if (prefs(this).getBoolean("loggedIn", false) && notificationStatus() == "granted") KinService.start(this)
     }
 
     override fun onPause() {
