@@ -118,15 +118,10 @@ export default function Composer({ chat, reply, setReply, editing, setEditing })
   }
 
   const [emojiTab, setEmojiTab] = useState('emoji');
+  // Opening the dialog never reads your position; only the button you press does.
   function shareLocation() {
     setAttach(null);
-    if (!navigator.geolocation) return toast('Location is not available');
-    setModal({ type: 'location', pos: null });
-    navigator.geolocation.getCurrentPosition(
-      (pos) => setModal((m) => (m?.type === 'location' ? { ...m, pos } : m)),
-      () => { setModal(null); toast('Allow location access to share where you are'); },
-      { enableHighAccuracy: true, timeout: 15000 },
-    );
+    setModal({ type: 'location' });
   }
 
   if (rec) {
@@ -216,8 +211,8 @@ export default function Composer({ chat, reply, setReply, editing, setEditing })
       {modal?.type === 'poll' && <PollModal onClose={() => setModal(null)} onSend={(p) => { send(chat.id, p); setModal(null); }} />}
       {modal?.type === 'contact' && <ContactModal onClose={() => setModal(null)} onSend={(u) => { send(chat.id, { t: 'contact', userId: u.id, name: u.displayName }); setModal(null); }} />}
       {modal?.type === 'location' && (
-        <LocationModal chatId={chat.id} pos={modal.pos} onClose={() => setModal(null)} onSendOnce={(label) => {
-          const c = modal.pos.coords;
+        <LocationModal chatId={chat.id} onClose={() => setModal(null)} onSendOnce={(pos, label) => {
+          const c = pos.coords;
           send(chat.id, { t: 'location', lat: c.latitude, lng: c.longitude, acc: c.accuracy, label: label || '' });
         }} />
       )}

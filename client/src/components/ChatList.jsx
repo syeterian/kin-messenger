@@ -6,7 +6,7 @@ import NewChat from './NewChat.jsx';
 import { useBackHandler } from '../lib/native.js';
 import { IosInstallBanner } from './IosGuide.jsx';
 import { isBirthday } from './Extras.jsx';
-import { Cake } from '@phosphor-icons/react';
+import { Cake, NavigationArrow } from '@phosphor-icons/react';
 
 const FILTERS = [['all', 'All'], ['unread', 'Unread'], ['groups', 'Groups'], ['pinned', 'Pinned']];
 
@@ -124,6 +124,7 @@ function ChatRow({ row, i }) {
   const { c, last, unread, title, otherId } = row;
   const active = useStore((s) => s.activeChat === c.id);
   const typing = useStore((s) => s.typing[c.id]);
+  const sharingLive = useStore((s) => s.liveSharing.some((x) => x.chatId === c.id));
   const users = useStore((s) => s.users);
   const me = useStore((s) => s.me);
   const [menu, setMenu] = useState(null);
@@ -151,7 +152,7 @@ function ChatRow({ row, i }) {
         <Avatar id={c.type === 'group' ? c.id : otherId} name={title} src={c.type === 'group' ? c.avatar : other?.avatar} size={48} online={other?.online && otherId !== me.id} group={c.type === 'group'} />
         <div className="grow">
           <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
-            <span className="name ellipsis">{title}{other && otherId !== me.id && isBirthday(other) && <Cake size={15} weight="fill" className="bday-cake" aria-label="Birthday today" />}</span>
+            <span className="name ellipsis">{title}{other && otherId !== me.id && isBirthday(other) && <Cake size={15} weight="fill" className="bday-cake" aria-label="Birthday today" />}{sharingLive && <NavigationArrow size={14} weight="fill" className="chat-live" aria-label="You're sharing live location here" />}</span>
             <span className={`time${unread && !muted ? ' unread' : ''}`}>{listTime(last?.createdAt || c.createdAt)}</span>
           </div>
           <div className="row" style={{ gap: 6, marginTop: 2 }}>

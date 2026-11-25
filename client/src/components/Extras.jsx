@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { MagnifyingGlass, Plus, Check, X, Cake, Confetti as ConfettiIcon, Clock, Timer, NavigationArrow, Trash, Hourglass, LockKey, Siren, Phone, MapPin, Image as ImageIcon } from '@phosphor-icons/react';
-import { useStore, getState, send, sendText, toast, celebrate, startLiveLocation, sendCapsule, sendSos, ackSos, sosAcked, openDirect, openChat } from '../lib/store.js';
+import { useStore, getState, send, sendText, toast, celebrate, startLiveLocation, stopLiveLocation, LIVE_MAX_MIN, sendCapsule, sendSos, ackSos, sosAcked, openDirect, openChat } from '../lib/store.js';
 import { startCall } from '../lib/calls.js';
 import { api } from '../lib/api.js';
 import { uploadEncrypted, prepareImage } from '../lib/media.js';
@@ -186,22 +186,103 @@ export function ScheduleModal({ chatId, initialText, onClose, onScheduled }) {
 // =====================================================================================
 // Location: send once, or share live for a while
 // =====================================================================================
-export function LocationModal({ chatId, pos, onClose, onSendOnce }) {
-  const [label, setLabel] = useState('');
-  const live = async (min) => { onClose(); toast('Sharing your live location'); await startLiveLocation(chatId, min); };
+const fmtDur = (min) => { const h = Math.floor(min / 60); const m = min % 60; return [h ? `${h} h` : '', m ? `${m} min` : ''].filter(Boolean).join(' ') || '0 min'; };
+const endsAt = (min) => new Date(Date.now() + min * 60000).toLocaleTimeString([], { weekday: min > 12 * 60 ? 'short' : undefined, hour: 'numeric', minute: '2-digit' });
+
+/** Pick how long to share for: quick choices or any custom length up to 24 hours. */
+export function DurationPicker({ value, onChange }) {
+  const presets = [[15, '15 min'], [60, '1 hour'], [180, '3 hours'], [480, '8 hours']];
+  const [custom, setCustom] = useState(!presets.some(([m]) => m === value));
+  const h = Math.floor(value / 60);
+  const m = value % 60;
+  const set = (hh, mm) => onChange(Math.max(5, Math.min(LIVE_MAX_MIN, hh * 60 + mm)));
   return (
-    <Modal title="Share location" onClose={onClose}>
-      <button className="pick-row" onClick={() => live(15)}><span className="loc-ico live"><NavigationArrow size={18} weight="fill" /></span><span className="grow"><b>Share live location</b><div className="muted" style={{ fontSize: 12.5 }}>Family sees you move on the map, end-to-end encrypted</div></span></button>
-      <div className="filters" style={{ paddingLeft: 48 }}>
-        {[[15, '15 min'], [60, '1 hour'], [480, '8 hours']].map(([m, l]) => <button key={m} className="chip" onClick={() => live(m)}>{l}</button>)}
+    <div className="field">
+      <span>Share for</span>
+      <div className="filters" style={{ flexWrap: 'wrap' }}>
+        {presets.map(([mins, l]) => <button key={mins} type="button" className={`chip${!custom && value === mins ? ' on' : ''}`} onClick={() => { setCustom(false); onChange(mins); }}>{l}</button>)}
+        <button type="button" className={`chip${custom ? ' on' : ''}`} onClick={() => setCustom(true)}>Custom</button>
       </div>
-      {(isIOS || isNative) && <p className="muted" style={{ margin: '0 0 0 48px', fontSize: 12.5 }}>Live updates send while Kin is open. If you switch apps they pause, and pick up again when you come back.</p>}
-      <div className="menu-sep" />
-      <label className="field"><span>Or send where you are now{pos ? ` (±${Math.round(pos.coords.accuracy)} m)` : ''}</span>
-        <input className="input" placeholder="Label (optional), e.g. Parking spot" value={label} onChange={(e) => setLabel(e.target.value)} />
-      </label>
-      <button className="btn" disabled={!pos} onClick={() => { onSendOnce(label); onClose(); }}>Send current location</button>
+      {custom && (
+        <div className="row" style={{ gap: 8 }}>
+          <select className="input" value={h} onChange={(e) => set(Number(e.target.value), Number(e.target.value) === 24 ? 0 : m)} aria-label="Hours">
+            {Array.from({ length: 25 }, (_, i) => <option key={i} value={i}>{i} {i === 1 ? 'hour' : 'hours'}</option>)}
+          </select>
+          <select className="input" value={m} disabled={h === 24} onChange={(e) => set(h, Number(e.target.value))} aria-label="Minutes">
+            {Array.from({ length: 12 }, (_, i) => i * 5).map((x) => <option key={x} value={x}>{x} min</option>)}
+          </select>
+        </div>
+      )}
+      <div className="muted" style={{ fontSize: 12.5 }}>Stops automatically at {endsAt(value)} ({fmtDur(value)}). You can stop sooner any time.</div>
+    </div>
+  );
+}
+
+export function LocationModal({ chatId, onClose, onSendOnce }) {
+  const [mode, setMode] = useState('once');
+  const [label, setLabel] = useState('');
+  const [mins, setMins] = useState(60);
+  const [busy, setBusy] = useState(false);
+  const sharing = useStore((s) => s.liveSharing).find((x) => x.chatId === chatId);
+  const startLive = async () => {
+    setBusy(true);
+    const rec = await startLiveLocation(chatId, mins);
+    if (rec) toast(`Sharing live location for ${fmtDur(mins)}`);
+    onClose();
+  };
+  const sendOnce = () => {
+    if (!navigator.geolocation) return toast('Location is not available');
+    setBusy(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => { onSendOnce(pos, label); onClose(); },
+      () => { setBusy(false); toast('Allow location access to share where you are'); },
+      { enableHighAccuracy: true, timeout: 15000 },
+    );
+  };
+  return (
+    <Modal title="Share location" onClose={onClose} foot={<>
+      <button className="btn ghost" onClick={onClose}>Cancel</button>
+      {mode === 'once'
+        ? <button className="btn" disabled={busy} onClick={sendOnce}><MapPin size={15} weight="bold" /> {busy ? 'Locating...' : 'Send current location'}</button>
+        : <button className="btn" disabled={busy || !!sharing} onClick={startLive}><NavigationArrow size={15} weight="fill" /> {busy ? 'Starting...' : `Share for ${fmtDur(mins)}`}</button>}
+    </>}>
+      <div className="seg-tabs" style={{ margin: 0 }}>
+        <button className={mode === 'once' ? 'on' : ''} onClick={() => setMode('once')}>Current location</button>
+        <button className={mode === 'live' ? 'on' : ''} onClick={() => setMode('live')}>Live location</button>
+      </div>
+      {mode === 'once' ? (
+        <>
+          <p className="muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>Sends where you are right now, one time. Kin doesn't follow you after that.</p>
+          <label className="field"><span>Label (optional)</span><input className="input" placeholder="e.g. Parking spot" value={label} onChange={(e) => setLabel(e.target.value)} /></label>
+        </>
+      ) : sharing ? (
+        <p style={{ margin: 0, lineHeight: 1.5 }}>You're already sharing live location here until {new Date(sharing.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Stop it from the bar at the top of the chat.</p>
+      ) : (
+        <>
+          <p className="muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>
+            Live location is off until you start it. Only people in this chat see it, end-to-end encrypted, and it stops at the time you choose.
+          </p>
+          <DurationPicker value={mins} onChange={setMins} />
+          {(isIOS || isNative) && <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>Updates send while Kin is open. If you switch apps they pause, and pick up again when you come back.</p>}
+        </>
+      )}
     </Modal>
+  );
+}
+
+/** Shown in a chat while this device is sharing live location there. */
+export function LiveShareBar({ chatId }) {
+  const share = useStore((s) => s.liveSharing).find((x) => x.chatId === chatId);
+  const [, tick] = useState(0);
+  useEffect(() => { if (!share) return undefined; const t = setInterval(() => tick((n) => n + 1), 30000); return () => clearInterval(t); }, [share]);
+  if (!share) return null;
+  const left = Math.max(1, Math.round((share.until - Date.now()) / 60000));
+  return (
+    <div className="live-bar">
+      <span className="live-dot on" />
+      <span className="grow">Sharing your live location · {fmtDur(left)} left</span>
+      <button className="btn sm danger" onClick={() => stopLiveLocation(share.id, chatId)}>Stop</button>
+    </div>
   );
 }
 
@@ -398,7 +479,7 @@ export function LiveLocationCard({ m, onStop, mine }) {
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 15000); return () => clearInterval(t); }, []);
   const last = m.liveLast || (Number.isFinite(m.p.lat) ? { lat: m.p.lat, lng: m.p.lng, acc: m.p.acc, at: m.createdAt } : null);
-  const active = !m.liveStopped && m.p.until > Date.now();
+  const active = m.p.live !== false && !m.liveStopped && m.p.until > Date.now();
   const href = last ? `https://www.openstreetmap.org/?mlat=${last.lat}&mlon=${last.lng}#map=17/${last.lat}/${last.lng}` : null;
   return (
     <div className={`live-card${m.p.sos ? ' sos' : ''}`}>
@@ -407,8 +488,8 @@ export function LiveLocationCard({ m, onStop, mine }) {
         <b>{m.p.sos ? 'SOS emergency alert' : 'Live location'}</b>
       </div>
       <div style={{ fontSize: 13, opacity: 0.85 }}>
-        {active ? `Sharing until ${new Date(m.p.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'Sharing ended'}
-        {last ? ` · updated ${ago(last.at)}` : ' · location unavailable'}
+        {m.p.live === false ? 'Location not shared'
+          : <>{active ? `Sharing until ${new Date(m.p.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'Sharing ended'}{last ? ` · updated ${ago(last.at)}` : ' · location unavailable'}</>}
       </div>
       {last && <div className="mono" style={{ fontSize: 12, opacity: 0.7 }}>{last.lat.toFixed(5)}, {last.lng.toFixed(5)} · ±{Math.round(last.acc || 0)} m</div>}
       <div className="row" style={{ gap: 6, marginTop: 4 }}>
@@ -421,19 +502,29 @@ export function LiveLocationCard({ m, onStop, mine }) {
 
 export function SosConfirm({ chat, onClose }) {
   const [busy, setBusy] = useState(false);
+  const [share, setShare] = useState(true);
+  const [mins, setMins] = useState(60);
   const n = chat.members.length - 1;
+  const go = async () => {
+    setBusy(true);
+    await sendSos(chat.id, share ? mins : 0);
+    toast(share ? `SOS sent. Sharing your live location for ${fmtDur(mins)}.` : 'SOS sent.');
+    onClose();
+  };
   return (
     <Modal title="Send SOS alert" onClose={onClose} foot={<>
       <button className="btn ghost" onClick={onClose}>Cancel</button>
-      <button className="btn sos-btn" disabled={busy} onClick={async () => { setBusy(true); await sendSos(chat.id); toast('SOS sent. Sharing your live location for 1 hour.'); onClose(); }}>
-        <Siren size={16} weight="fill" /> {busy ? 'Sending...' : 'Send SOS'}
-      </button>
+      <button className="btn sos-btn" disabled={busy} onClick={go}><Siren size={16} weight="fill" /> {busy ? 'Sending...' : 'Send SOS'}</button>
     </>}>
       <div className="sos-hero"><Siren size={34} weight="fill" /></div>
       <p style={{ margin: 0, lineHeight: 1.5 }}>
-        This alerts <b>{n === 1 ? 'the other person' : `all ${n} people`}</b> in this chat with an alarm that rings even if they muted Kin,
-        and shares your live location with them for 1 hour. Use it when you need help.
+        This alerts <b>{n === 1 ? 'the other person' : `all ${n} people`}</b> in this chat with an alarm that rings even if they muted Kin. Use it when you need help.
       </p>
+      <label className="pick-row" style={{ cursor: 'pointer' }}>
+        <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} style={{ width: 18, height: 18, accentColor: 'var(--ink)', flexShrink: 0 }} />
+        <span className="grow"><b>Also share my live location</b><div className="muted" style={{ fontSize: 12.5 }}>So they can find you. Optional, and you can stop it any time.</div></span>
+      </label>
+      {share && <DurationPicker value={mins} onChange={setMins} />}
     </Modal>
   );
 }
@@ -486,7 +577,7 @@ export function SosOverlay() {
     <div className="sos-overlay" role="alertdialog" aria-label={`SOS from ${who}`}>
       <div className="sos-pulse"><Siren size={44} weight="fill" /></div>
       <h1>SOS from {who}</h1>
-      <p>{last ? `Live location shared · updated ${ago(last.at)}` : 'Their location is not available yet'}</p>
+      <p>{active.p.live === false ? 'Call them to find out where they are' : last ? `Live location shared · updated ${ago(last.at)}` : 'Their location is not available yet'}</p>
       <div className="sos-actions">
         <button className="btn" onClick={async () => { await ack(); const id = await openDirect(active.senderId); startCall(id, active.senderId, false); }}><Phone size={18} weight="fill" /> Call {who.split(' ')[0]}</button>
         {last && <a className="btn ghost" href={`https://www.openstreetmap.org/?mlat=${last.lat}&mlon=${last.lng}#map=17/${last.lat}/${last.lng}`} target="_blank" rel="noopener noreferrer"><MapPin size={18} weight="bold" /> Open map</a>}

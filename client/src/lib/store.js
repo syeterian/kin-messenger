@@ -20,6 +20,7 @@ let state = {
   connected: false,
   activeChat: null,
   call: null,
+  liveSharing: [], // live-location shares this device started: [{ id, chatId, until }]
   toast: null,
   drafts: {},
   settings: { theme: 'system', enterSends: true, textSize: 'm', lock: null },
@@ -97,6 +98,7 @@ export async function authenticate(mode, form) {
 }
 
 export async function logout() {
+  await stopAllLiveLocation().catch(() => {});
   await api('/auth/logout', { method: 'POST' }).catch(() => {});
   socket?.close();
   sessionChanged(false);
@@ -556,7 +558,14 @@ export function openChat(chatId) {
 // ---------------- live location ----------------
 // Shares your position into a chat for a set time; updates are end-to-end encrypted events.
 const liveWatches = new Map(); // messageId -> { watchId, timer }
+// Never runs on its own: only after the person picks "share live location" and a duration.
+export const LIVE_MAX_MIN = 24 * 60;
+async function publishLive() {
+  const list = ((await kvGet('liveShares')) || []).filter((s) => s.until > Date.now() && liveWatches.has(s.id));
+  setState({ liveSharing: list });
+}
 export async function startLiveLocation(chatId, minutes, { sos = false } = {}) {
+  minutes = Math.max(1, Math.min(LIVE_MAX_MIN, Math.round(minutes)));
   if (!navigator.geolocation) { toast('Location is not available'); return; }
   const pos = await new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: sos ? 8000 : 15000, maximumAge: sos ? 60000 : 0 }))
     .catch(() => null);
@@ -570,6 +579,8 @@ export async function startLiveLocation(chatId, minutes, { sos = false } = {}) {
   list.push({ id: rec.id, chatId, until });
   await kvSet('liveShares', list);
   watchLive(rec.id, chatId, until);
+  publishLive();
+  return rec;
 }
 function watchLive(id, chatId, until) {
   if (liveWatches.has(id) || until <= Date.now()) return;
@@ -585,8 +596,12 @@ function watchLive(id, chatId, until) {
 export async function stopLiveLocation(id, chatId) {
   const w = liveWatches.get(id);
   if (w) { navigator.geolocation.clearWatch(w.watchId); clearTimeout(w.timer); liveWatches.delete(id); }
-  await send(chatId, { t: 'liveloc', target: id, stop: true });
   await kvSet('liveShares', ((await kvGet('liveShares')) || []).filter((s) => s.id !== id));
+  publishLive();
+  await send(chatId, { t: 'liveloc', target: id, stop: true });
+}
+export async function stopAllLiveLocation() {
+  for (const s of (await kvGet('liveShares')) || []) await stopLiveLocation(s.id, s.chatId);
 }
 export const isSharingLive = (id) => liveWatches.has(id);
 
@@ -600,8 +615,10 @@ export async function sendCapsule(chatId, inner, openAt, note = '') {
 }
 
 // ---------------- SOS ----------------
-export async function sendSos(chatId) {
-  return startLiveLocation(chatId, 60, { sos: true });
+/** SOS always alerts; location is only shared if the person chose a duration (minutes > 0). */
+export async function sendSos(chatId, minutes = 0) {
+  if (minutes > 0) return startLiveLocation(chatId, minutes, { sos: true });
+  return send(chatId, { t: 'location', sos: true, live: false, until: Date.now() + 3600e3, lat: null, lng: null, acc: null }, { alert: true });
 }
 export async function ackSos(id) {
   const list = (await kvGet('sosAck')) || [];
@@ -609,7 +626,11 @@ export async function ackSos(id) {
 }
 export const sosAcked = async () => (await kvGet('sosAck')) || [];
 async function resumeLiveShares() {
-  for (const s of (await kvGet('liveShares')) || []) if (s.until > Date.now()) watchLive(s.id, s.chatId, s.until);
+  // only shares the person started themselves, and only until the end time they picked
+  const list = ((await kvGet('liveShares')) || []).filter((s) => s.until > Date.now());
+  await kvSet('liveShares', list);
+  for (const s of list) watchLive(s.id, s.chatId, s.until);
+  publishLive();
 }
 
 export async function blockUser(userId, on) {

@@ -605,3 +605,8 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 .bday-banner b { color: var(--ink); font-size: 14px; }
 .bday-cake { color: #D9822B; margin-left: 6px; vertical-align: -2px; }
 .confetti { position: fixed; inset: 0; width: 100vw; height: 100dvh; pointer-events: none; z-index: 96; }
+
+/* ---------- "You're sharing live location" bar ---------- */
+.live-bar { display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: var(--pale-green); color: var(--green); border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 500; }
+.live-bar .grow { min-width: 0; }
+.chat-live { color: var(--green); margin-left: 6px; vertical-align: -2px; }

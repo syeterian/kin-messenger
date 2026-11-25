@@ -11,7 +11,7 @@ import Composer from './Composer.jsx';
 import { saveBlob, saveUrl, useBackHandler } from '../lib/native.js';
 import { toast } from '../lib/store.js';
 import ChatInfo from './ChatInfo.jsx';
-import { BirthdayBanner } from './Extras.jsx';
+import { BirthdayBanner, LiveShareBar } from './Extras.jsx';
 
 export default function ChatView({ chatId }) {
   const chat = useStore((s) => s.chats[chatId]);
@@ -180,6 +180,7 @@ export default function ChatView({ chatId }) {
         </button>
       )}
 
+      <LiveShareBar chatId={chat.id} />
       <BirthdayBanner chat={chat} />
 
       <div className="messages scroll" ref={scroller} onScroll={onScroll}>
