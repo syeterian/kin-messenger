@@ -8,8 +8,11 @@ self.addEventListener('push', (e) => {
   try { d = e.data.json(); } catch { d = { title: 'Kin', body: 'New message' }; }
   e.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (wins.some((w) => w.visibilityState === 'visible')) return;
-    await self.registration.showNotification(d.title || 'Kin', { body: d.body || 'New message', tag: d.tag, icon: '/icon.svg', badge: '/icon.svg', data: { chatId: d.chatId } });
+    if (!d.sos && wins.some((w) => w.visibilityState === 'visible')) return;
+    await self.registration.showNotification(d.title || 'Kin', {
+      body: d.body || 'New message', tag: d.tag, icon: '/apple-touch-icon.png', badge: '/icon-192.png', data: { chatId: d.chatId },
+      ...(d.sos ? { requireInteraction: true, renotify: true, vibrate: [600, 200, 600, 200, 600, 200, 600] } : {}),
+    });
   })());
 });
 

@@ -159,6 +159,28 @@ CREATE TABLE IF NOT EXISTS blocks (
 );
 `);
 
+db.exec(`
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT
+);
+-- "Send later": ciphertext held by the server until send_at, then delivered like a normal message
+CREATE TABLE IF NOT EXISTS scheduled (
+  id TEXT PRIMARY KEY,
+  chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+  sender_id TEXT NOT NULL,
+  sender_device TEXT NOT NULL,
+  body TEXT NOT NULL,
+  send_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS scheduled_due ON scheduled(send_at);
+`);
+// additive columns (ignore "duplicate column" on later runs)
+for (const sql of ['ALTER TABLE users ADD COLUMN birthday TEXT', 'ALTER TABLE messages ADD COLUMN alert INTEGER NOT NULL DEFAULT 0']) {
+  try { db.exec(sql); } catch { /* already there */ }
+}
+
 const cache = new Map();
 const stmt = (sql) => {
   let s = cache.get(sql);

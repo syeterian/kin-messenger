@@ -102,6 +102,22 @@ export async function openPayload({ ct, iv, envelope, aad, salt }, myPriv, sende
   return JSON.parse(dec.decode(pt));
 }
 
+/**
+ * Time capsules: the inner content is sealed with its own one-time key. That key is NOT in the
+ * capsule message; it travels in a separate encrypted "key release" message that the server only
+ * delivers on the opening date. Until then nobody (server, recipients, or someone reading the
+ * phone's storage) holds the key.
+ */
+export async function sealCapsule(obj, aad) {
+  const { ct, iv, rawKey } = await encryptPayload(obj, aad);
+  return { sealed: { ct, iv }, key: b64(rawKey) };
+}
+export async function openCapsule(sealed, keyB64, aad) {
+  const key = await subtle.importKey('raw', unb64(keyB64), 'AES-GCM', false, ['decrypt']);
+  const pt = await subtle.decrypt({ name: 'AES-GCM', iv: unb64(sealed.iv), additionalData: enc.encode(aad) }, key, unb64(sealed.ct));
+  return JSON.parse(dec.decode(pt));
+}
+
 /** Encrypt file bytes with a one-time key (key travels inside the encrypted message). */
 export async function encryptBytes(buf) {
   const key = await subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt']);

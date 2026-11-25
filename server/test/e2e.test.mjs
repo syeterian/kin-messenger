@@ -116,6 +116,46 @@ test('revoked device is signed out', async () => {
   await assert.rejects(second.req('/me'), (e) => e.status === 401);
 });
 
+test('send later: held by the server, then delivered and decryptable', async () => {
+  wife.events.length = 0;
+  const id = await admin.send(chatId, { t: 'text', text: 'from the past' }, true, { sendAt: Date.now() + 3600_000 });
+  assert.equal(srv.db.prepare('SELECT COUNT(*) n FROM messages WHERE id = ?').get(id).n, 0);
+  assert.equal((await admin.req('/scheduled')).length, 1);
+  srv.db.prepare('UPDATE scheduled SET send_at = ? WHERE id = ?').run(Date.now() - 1, id);
+  srv.deliverScheduled();
+  const ev = await wife.waitFor((e) => e.type === 'msg' && e.message.id === id);
+  assert.equal((await wife.open(ev.message)).text, 'from the past');
+  assert.equal((await admin.req('/scheduled')).length, 0);
+});
+
+test('scheduled message can be cancelled', async () => {
+  const id = await admin.send(chatId, { t: 'text', text: 'never' }, true, { sendAt: Date.now() + 3600_000 });
+  await admin.req(`/scheduled/${id}`, { method: 'DELETE' });
+  srv.db.prepare('UPDATE scheduled SET send_at = 0').run();
+  srv.deliverScheduled();
+  assert.equal(srv.db.prepare('SELECT COUNT(*) n FROM messages WHERE id = ?').get(id).n, 0);
+});
+
+test('SOS alert is flagged and reaches muted members', async () => {
+  await wife.req(`/chats/${chatId}/state`, { method: 'POST', body: { mutedUntil: Date.now() + 3600_000 } }).catch(() => {});
+  wife.events.length = 0;
+  const id = await admin.send(chatId, { t: 'location', sos: true, live: true, lat: 1, lng: 2, until: Date.now() + 3600_000 }, true, { alert: true });
+  const ev = await wife.waitFor((e) => e.type === 'msg' && e.message.id === id);
+  assert.equal(ev.message.alert, true);
+  assert.equal((await wife.open(ev.message)).sos, true);
+});
+
+test('birthday is month-day only and validated', async () => {
+  await wife.req('/me', { method: 'PATCH', body: { birthday: '03-14' } });
+  assert.equal((await admin.req('/users')).find((u) => u.id === wife.userId).birthday, '03-14');
+  await assert.rejects(wife.req('/me', { method: 'PATCH', body: { birthday: '1990-03-14' } }), (e) => e.status === 400);
+});
+
+test('GIF search reports when it is not configured', async () => {
+  await assert.rejects(wife.req('/gifs?q=cat'), (e) => e.status === 503 && e.body.error === 'gif-not-configured');
+  await assert.rejects(wife.req('/admin/gif-key'), (e) => e.status === 403);
+});
+
 test('login rejects wrong password', async () => {
   await assert.rejects(new Client(BASE).auth('login', { username: 'wife_t', password: 'nope-nope' }), (e) => e.status === 401);
   admin.close();

@@ -42,6 +42,8 @@ class KinService : Service() {
         private const val CH_MESSAGES = "kin.messages"
         // v2: the Kin ringtone. Android never changes a channel's sound after creation, so it's a new channel.
         private const val CH_CALLS = "kin.calls.v2"
+        private const val CH_SOS = "kin.sos"
+        private const val ID_SOS = 3
         private const val ID_SERVICE = 1
         private const val ID_CALL = 2
         private val unread = HashMap<String, Int>()
@@ -185,6 +187,7 @@ class KinService : Service() {
         if (MainActivity.isForeground) return
         val chatId = m.optString("chatId")
         if (!chats.containsKey(chatId) || !names.containsKey(sender)) refreshDirectory()
+        if (m.optBoolean("alert")) { onSos(chatId, names[sender] ?: "Someone"); return }
         val chat = chats[chatId] ?: return
         val muted = chat.optJSONObject("state")?.optLong("mutedUntil", 0) ?: 0
         if (muted > System.currentTimeMillis()) return
@@ -213,6 +216,27 @@ class KinService : Service() {
             .setContentIntent(openApp(chatId, chatId.hashCode()))
             .build()
         notify(chatId.hashCode(), n)
+    }
+
+    /** Family SOS: rings like an alarm even when the chat is muted, and opens Kin over the lock screen. */
+    private fun onSos(chatId: String, who: String) {
+        val open = openApp(chatId, ID_SOS, call = true)
+        val n = NotificationCompat.Builder(this, CH_SOS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("SOS from $who")
+            .setContentText("$who needs help. Tap to see their live location.")
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setColor(0xFFD93036.toInt())
+            .setAutoCancel(true)
+            .setTimeoutAfter(10 * 60_000L)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(open)
+            .setFullScreenIntent(open, true)
+            .addAction(0, "Open", open)
+            .build()
+        n.flags = n.flags or Notification.FLAG_INSISTENT
+        notify(ID_SOS, n)
     }
 
     private fun onCall(e: JSONObject) {
@@ -266,6 +290,15 @@ class KinService : Service() {
         nm.createNotificationChannel(NotificationChannel(CH_MESSAGES, "Messages", NotificationManager.IMPORTANCE_HIGH).apply {
             description = "New messages from family and friends"
             enableVibration(true)
+        })
+        nm.createNotificationChannel(NotificationChannel(CH_SOS, "SOS alerts", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "Emergency alerts from family. Rings even if a chat is muted."
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 700, 300, 700, 300, 700, 300, 700)
+            setBypassDnd(true)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
         })
         nm.deleteNotificationChannel("kin.calls")
         nm.createNotificationChannel(NotificationChannel(CH_CALLS, "Calls", NotificationManager.IMPORTANCE_HIGH).apply {

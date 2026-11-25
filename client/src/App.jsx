@@ -10,6 +10,7 @@ import Settings from './components/Settings.jsx';
 import CallScreen from './components/CallScreen.jsx';
 import Lock, { useAppLock } from './components/Lock.jsx';
 import { Toast } from './components/ui.jsx';
+import { Confetti, SosOverlay } from './components/Extras.jsx';
 import { setNativeTheme, runBack, useBackHandler } from './lib/native.js';
 import { getState } from './lib/store.js';
 
@@ -132,6 +133,8 @@ export default function App() {
         ))}
       </nav>
       <CallScreen />
+      <SosOverlay />
+      <Confetti />
       <Toast />
     </div>
   );

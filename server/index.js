@@ -59,7 +59,7 @@ function publicUser(u, viewerId) {
   const self = u.id === viewerId;
   return {
     id: u.id, username: u.username, displayName: u.display_name, about: u.about, avatar: u.avatar,
-    isAdmin: !!u.is_admin, disabled: !!u.disabled,
+    isAdmin: !!u.is_admin, disabled: !!u.disabled, birthday: u.birthday || null,
     lastSeen: self || p.lastSeen === 'everyone' ? u.last_seen : null,
     online: (self || p.online === 'everyone') && online.has(u.id),
     readReceipts: p.readReceipts !== false,
@@ -78,7 +78,7 @@ function chatOut(c, userId) {
 }
 const msgOut = (m, env) => ({
   id: m.id, seq: m.seq, chatId: m.chat_id, senderId: m.sender_id, senderDevice: m.sender_device, kind: m.kind,
-  ct: m.deleted ? null : m.ct, iv: m.iv, body: m.body ? json(m.body, null) : null, counts: !!m.counts,
+  ct: m.deleted ? null : m.ct, iv: m.iv, body: m.body ? json(m.body, null) : null, counts: !!m.counts, alert: !!m.alert,
   deleted: !!m.deleted, createdAt: m.created_at, expiresAt: m.expires_at, envelope: env ?? null,
 });
 
@@ -118,7 +118,9 @@ function deliverMessage(m) {
     const n = sendTo(uid, (c) => ({ type: 'msg', message: msgOut(m, envs[c.deviceId]) }));
     if (!n && uid !== m.sender_id && m.counts) offline.push(uid);
   }
-  if (offline.length) pushNotify(m, offline);
+  // SOS alerts push to everyone (even if their app looks connected or the chat is muted)
+  if (m.alert) pushNotify(m, members.filter((u) => u !== m.sender_id));
+  else if (offline.length) pushNotify(m, offline);
 }
 
 async function pushNotify(m, userIds) {
@@ -126,11 +128,11 @@ async function pushNotify(m, userIds) {
   const chat = get('SELECT * FROM chats WHERE id = ?', m.chat_id);
   for (const uid of userIds) {
     const st = get('SELECT muted_until FROM chat_members WHERE chat_id = ? AND user_id = ?', m.chat_id, uid);
-    if (!st || st.muted_until > now()) continue;
-    const title = chat.type === 'group' ? chat.name : sender?.display_name || 'Kin';
-    const body = chat.type === 'group' && sender ? `${sender.display_name}: new message` : 'New message';
+    if (!st || (st.muted_until > now() && !m.alert)) continue;
+    const title = m.alert ? `SOS from ${sender?.display_name || 'family'}` : chat.type === 'group' ? chat.name : sender?.display_name || 'Kin';
+    const body = m.alert ? 'Emergency alert. Open Kin to see their live location.' : chat.type === 'group' && sender ? `${sender.display_name}: new message` : 'New message';
     for (const s of all('SELECT * FROM push_subs WHERE user_id = ?', uid)) {
-      webpush.sendNotification(json(s.sub), JSON.stringify({ title, body, chatId: m.chat_id, tag: m.chat_id }), { TTL: 3600 })
+      webpush.sendNotification(json(s.sub), JSON.stringify({ title, body, chatId: m.chat_id, tag: m.alert ? `sos-${m.id}` : m.chat_id, sos: !!m.alert }), { TTL: m.alert ? 86400 : 3600, urgency: m.alert ? 'high' : 'normal' })
         .catch((e) => { if (e.statusCode === 404 || e.statusCode === 410) run('DELETE FROM push_subs WHERE endpoint = ?', s.endpoint); });
     }
   }
@@ -302,10 +304,15 @@ app.get('/api/me', auth, (req, res) => {
   res.json({ ...publicUser(u, u.id), privacy: privacyOf(u), deviceId: req.deviceId });
 });
 app.patch('/api/me', auth, wrap((req, res) => {
-  const { displayName, about, avatar, privacy } = req.body || {};
+  const { displayName, about, avatar, privacy, birthday } = req.body || {};
   const u = get('SELECT * FROM users WHERE id = ?', req.userId);
   const p = privacy ? { ...privacyOf(u), ...privacy } : privacyOf(u);
   if (avatar && !get('SELECT id FROM blobs WHERE id = ? AND public = 1', avatar)) fail(400, 'Bad avatar');
+  // birthday is month-day only ("MM-DD"); no year is stored
+  if (birthday !== undefined) {
+    if (birthday && !/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(birthday)) fail(400, 'Birthday must be MM-DD');
+    run('UPDATE users SET birthday = ? WHERE id = ?', birthday || null, req.userId);
+  }
   run('UPDATE users SET display_name = ?, about = ?, avatar = ?, privacy = ? WHERE id = ?',
     displayName != null ? String(displayName).trim().slice(0, 40) || u.display_name : u.display_name,
     about != null ? String(about).slice(0, 140) : u.about,
@@ -514,22 +521,59 @@ app.post('/api/chats/:id/messages', auth, limit('send', 600, 60_000), wrap((req,
     WHERE m.chat_id = ? AND d.revoked = 0 AND u.disabled = 0`, c.id).map((d) => d.id);
   const missing = devices.filter((d) => !isB64(envelopes[d], 400));
   if (missing.length) return res.status(409).json({ error: 'stale-devices', missing });
-  if (get('SELECT 1 FROM messages WHERE id = ?', id)) return res.json({ ok: true, duplicate: true });
+  if (get('SELECT 1 FROM messages WHERE id = ?', id) || get('SELECT 1 FROM scheduled WHERE id = ?', id)) return res.json({ ok: true, duplicate: true });
+  // "Send later": keep the (already encrypted) message until its time
+  const sendAt = Number(req.body.sendAt) || 0;
+  if (sendAt > now() + 20_000) {
+    if (sendAt > now() + 25 * 366 * 86400_000) fail(400, 'Pick a time within 25 years.');
+    run('INSERT INTO scheduled (id, chat_id, sender_id, sender_device, body, send_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      id, c.id, req.userId, req.deviceId, JSON.stringify({ ct, iv, envelopes, counts: !!counts, expiresIn }), sendAt, now());
+    return res.json({ ok: true, scheduled: true, sendAt });
+  }
+  const m = insertMessage(c, req.userId, req.deviceId, { id, ct, iv, envelopes, counts, expiresIn, alert: !!req.body.alert });
+  res.json({ ok: true, seq: m.seq, createdAt: m.created_at, expiresAt: m.expires_at });
+}));
+
+function insertMessage(c, senderId, senderDevice, { id, ct, iv, envelopes, counts, expiresIn, alert = false }) {
+  const devices = all(`SELECT d.id FROM devices d JOIN chat_members m ON m.user_id = d.user_id JOIN users u ON u.id = d.user_id
+    WHERE m.chat_id = ? AND d.revoked = 0 AND u.disabled = 0`, c.id).map((d) => d.id);
   const t = now();
   const ttl = c.disappearing || (Number(expiresIn) > 0 ? Math.min(Number(expiresIn), 7776000) : 0);
   tx(() => {
-    run(`INSERT INTO messages (id, chat_id, sender_id, sender_device, ct, iv, counts, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      id, c.id, req.userId, req.deviceId, ct, iv, !!counts, t, ttl ? t + ttl * 1000 : null);
-    for (const d of devices) run('INSERT INTO envelopes (message_id, device_id, wrapped) VALUES (?, ?, ?)', id, d, envelopes[d]);
+    run(`INSERT INTO messages (id, chat_id, sender_id, sender_device, ct, iv, counts, created_at, expires_at, alert) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id, c.id, senderId, senderDevice, ct, iv, !!counts, t, ttl ? t + ttl * 1000 : null, !!alert);
+    for (const d of devices) if (isB64(envelopes[d], 400)) run('INSERT INTO envelopes (message_id, device_id, wrapped) VALUES (?, ?, ?)', id, d, envelopes[d]);
     if (counts) {
-      for (const uid of memberIds(c.id)) if (uid !== req.userId) run('INSERT INTO receipts (message_id, user_id, updated_at) VALUES (?, ?, ?)', id, uid, t);
-      run('UPDATE chat_members SET archived = CASE WHEN muted_until > ? THEN archived ELSE 0 END WHERE chat_id = ? AND user_id != ?', t, c.id, req.userId);
+      for (const uid of memberIds(c.id)) if (uid !== senderId) run('INSERT INTO receipts (message_id, user_id, updated_at) VALUES (?, ?, ?)', id, uid, t);
+      run('UPDATE chat_members SET archived = CASE WHEN muted_until > ? THEN archived ELSE 0 END WHERE chat_id = ? AND user_id != ?', t, c.id, senderId);
     }
   });
   const m = get('SELECT * FROM messages WHERE id = ?', id);
   deliverMessage(m);
-  res.json({ ok: true, seq: m.seq, createdAt: m.created_at, expiresAt: m.expires_at });
-}));
+  return m;
+}
+
+// Send-later queue: list and cancel your own scheduled messages; deliver when due.
+app.get('/api/scheduled', auth, (req, res) => {
+  res.json(all('SELECT id, chat_id AS chatId, send_at AS sendAt, created_at AS createdAt FROM scheduled WHERE sender_id = ? ORDER BY send_at', req.userId));
+});
+app.delete('/api/scheduled/:id', auth, (req, res) => {
+  const r = run('DELETE FROM scheduled WHERE id = ? AND sender_id = ?', req.params.id, req.userId);
+  if (r.changes) sendTo(req.userId, { type: 'scheduled', id: req.params.id, cancelled: true });
+  res.json({ ok: true });
+});
+function deliverScheduled() {
+  for (const s of all('SELECT * FROM scheduled WHERE send_at <= ? ORDER BY send_at LIMIT 50', now())) {
+    run('DELETE FROM scheduled WHERE id = ?', s.id);
+    const c = get('SELECT * FROM chats WHERE id = ?', s.chat_id);
+    if (!c || !get('SELECT 1 FROM chat_members WHERE chat_id = ? AND user_id = ?', c.id, s.sender_id)) continue;
+    try {
+      const m = insertMessage(c, s.sender_id, s.sender_device, { id: s.id, ...json(s.body, {}) });
+      sendTo(s.sender_id, { type: 'scheduled', id: s.id, sent: true, seq: m.seq, createdAt: m.created_at });
+    } catch (e) { console.error('scheduled send failed', e); }
+  }
+}
+setInterval(deliverScheduled, 10_000).unref();
 app.post('/api/messages/:id/revoke', auth, wrap((req, res) => {
   const m = get('SELECT * FROM messages WHERE id = ?', req.params.id);
   if (!m || m.sender_id !== req.userId) fail(404, 'Message not found');
@@ -637,6 +681,58 @@ app.post('/api/push/subscribe', auth, (req, res) => {
   run('INSERT OR REPLACE INTO push_subs VALUES (?, ?, ?, ?)', sub.endpoint, req.userId, req.deviceId, JSON.stringify(sub));
   res.json({ ok: true });
 });
+
+// --- GIFs: searched through this server so GIPHY never sees who is searching (or their IP) ---
+const setting = (k) => get('SELECT value FROM settings WHERE key = ?', k)?.value || null;
+const giphyKey = () => process.env.KIN_GIPHY_KEY || setting('giphyKey');
+app.get('/api/admin/gif-key', auth, adminOnly, (req, res) => res.json({ configured: !!giphyKey() }));
+app.put('/api/admin/gif-key', auth, adminOnly, wrap(async (req, res) => {
+  const key = String(req.body?.key || '').trim();
+  if (key && !/^[A-Za-z0-9]{16,64}$/.test(key)) fail(400, 'That does not look like a GIPHY API key.');
+  if (key) {
+    const r = await fetch(`https://api.giphy.com/v1/gifs/trending?api_key=${encodeURIComponent(key)}&limit=1`);
+    if (!r.ok) fail(400, 'GIPHY did not accept that key.');
+  }
+  run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', 'giphyKey', key || null);
+  res.json({ ok: true, configured: !!key });
+}));
+const gifCache = new Map();
+app.get('/api/gifs', auth, limit('gifs', 120, 60_000), wrap(async (req, res) => {
+  const key = giphyKey();
+  if (!key) return res.status(503).json({ error: 'gif-not-configured' });
+  const q = String(req.query.q || '').trim().slice(0, 50);
+  const offset = Math.min(Number(req.query.offset) || 0, 400);
+  const ck = `${q}|${offset}`;
+  const hit = gifCache.get(ck);
+  if (hit && now() - hit.at < 10 * 60_000) return res.json(hit.data);
+  const url = q
+    ? `https://api.giphy.com/v1/gifs/search?api_key=${key}&q=${encodeURIComponent(q)}&limit=24&offset=${offset}&rating=pg-13&bundle=messaging_non_clips`
+    : `https://api.giphy.com/v1/gifs/trending?api_key=${key}&limit=24&offset=${offset}&rating=pg-13&bundle=messaging_non_clips`;
+  const r = await fetch(url);
+  if (!r.ok) fail(502, 'GIF search is unavailable right now.');
+  const j = await r.json();
+  const prox = (u) => (u ? `/api/gifs/media?u=${encodeURIComponent(u)}` : null);
+  const data = (j.data || []).map((g) => {
+    const small = g.images?.fixed_width || g.images?.fixed_width_downsampled;
+    const send = g.images?.downsized_medium || g.images?.downsized || g.images?.original;
+    return { id: g.id, title: g.title || '', w: Number(small?.width) || 200, h: Number(small?.height) || 150, preview: prox(small?.url), send: prox(send?.url), sendW: Number(send?.width) || 0, sendH: Number(send?.height) || 0 };
+  }).filter((g) => g.preview && g.send);
+  gifCache.set(ck, { at: now(), data });
+  if (gifCache.size > 300) gifCache.delete(gifCache.keys().next().value);
+  res.json(data);
+}));
+app.get('/api/gifs/media', auth, limit('gifmedia', 600, 60_000), wrap(async (req, res) => {
+  let u;
+  try { u = new URL(String(req.query.u || '')); } catch { fail(400, 'Bad GIF'); }
+  if (u.protocol !== 'https:' || !/(^|\.)giphy\.com$/.test(u.hostname)) fail(400, 'Bad GIF');
+  const r = await fetch(u, { headers: { Accept: 'image/gif,image/webp,*/*' } });
+  if (!r.ok) fail(502, 'GIF unavailable');
+  const len = Number(r.headers.get('content-length') || 0);
+  if (len > 8 * 1024 * 1024) fail(413, 'GIF too large');
+  res.setHeader('Content-Type', r.headers.get('content-type') || 'image/gif');
+  res.setHeader('Cache-Control', 'private, max-age=86400');
+  res.send(Buffer.from(await r.arrayBuffer()));
+}));
 
 app.get('/api/turn', auth, (req, res) => {
   // Optional TURN relay for calls behind strict NATs: set KIN_TURN_URL, KIN_TURN_USER, KIN_TURN_PASS
@@ -754,4 +850,4 @@ sweep();
 setInterval(sweep, 60_000).unref();
 
 server.listen(PORT, process.env.KIN_HOST || undefined, () => console.log(`Kin API on http://localhost:${PORT}  (data: ${DATA_DIR})`));
-export { app, server, db };
+export { app, server, db, deliverScheduled };

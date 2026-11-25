@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { api, ApiError, connectSocket } from './api.js';
 import { kvGet, kvSet, putMessages, deleteMessages, allMessages, wipe } from './idb.js';
-import { generateDeviceKey, encryptPayload, sealForDevices, openPayload, randomId, resetCryptoCache } from './crypto.js';
+import { generateDeviceKey, encryptPayload, sealForDevices, openPayload, randomId, resetCryptoCache, sealCapsule, openCapsule } from './crypto.js';
 import { isNative, requestNativeNotifications, sessionChanged } from './native.js';
 
 // ---------------- tiny store ----------------
@@ -134,6 +134,7 @@ async function init(me) {
   purgeExpired();
   setInterval(purgeExpired, 30_000);
   setInterval(pruneTyping, 2_000);
+  resumeLiveShares();
   setupPush();
 }
 
@@ -183,7 +184,7 @@ function flush() {
   for (const chatId of new Set(recs.map((r) => r.chatId))) rebuildChat(chatId);
 }
 
-const EVENT_TYPES = new Set(['react', 'edit', 'delete', 'vote', 'pin', 'viewed']);
+const EVENT_TYPES = new Set(['react', 'edit', 'delete', 'vote', 'pin', 'viewed', 'listop', 'liveloc', 'capsulekey']);
 
 function applyEvent(ev) {
   const t = byId.get(ev.p.target);
@@ -221,9 +222,42 @@ function applyEvent(ev) {
       r.viewedBy = { ...(r.viewedBy || {}), [ev.senderId]: ev.createdAt };
       if (ev.senderId === state.me.id) r.viewOnceDone = true;
       break;
+    case 'listop': {
+      // shared checklist: anyone in the chat can add, tick or remove items
+      const items = [...(r.listItems || t.p?.items || [])];
+      const done = { ...(r.listDone || {}) };
+      const it = ev.p.item || {};
+      if (ev.p.op === 'add' && it.id && !items.some((x) => x.id === it.id)) items.push({ id: String(it.id), text: String(it.text || '').slice(0, 200), by: ev.senderId });
+      if (ev.p.op === 'toggle' && it.id) { if (ev.p.done) done[it.id] = { by: ev.senderId, at: ev.createdAt }; else delete done[it.id]; }
+      if (ev.p.op === 'remove' && it.id) { const i = items.findIndex((x) => x.id === it.id); if (i >= 0) items.splice(i, 1); delete done[it.id]; }
+      r.listItems = items;
+      r.listDone = done;
+      break;
+    }
+    case 'capsulekey': {
+      // the key release arrived on the opening day: unseal the capsule
+      if (ev.senderId !== t.senderId || t.p?.t !== 'capsule' || r.capsuleOpened) return;
+      r.capsuleKey = ev.p.key;
+      openCapsule(t.p.sealed, ev.p.key, `capsule|${t.id}`).then((inner) => {
+        const cur = byId.get(t.id);
+        if (!cur) return;
+        touch({ ...cur, capsuleKey: ev.p.key, capsuleOpened: inner, capsuleOpenedAt: ev.createdAt });
+        if (state.activeChat === t.chatId && document.visibilityState === 'visible') celebrate();
+      }).catch((e) => console.warn('capsule open failed', e));
+      break;
+    }
+    case 'liveloc':
+      if (ev.senderId !== t.senderId) return;
+      if (ev.p.stop) r.liveStopped = ev.createdAt;
+      else if (Number.isFinite(ev.p.lat) && Number.isFinite(ev.p.lng)) r.liveLast = { lat: ev.p.lat, lng: ev.p.lng, acc: ev.p.acc, at: ev.createdAt };
+      break;
   }
   touch(r);
 }
+
+// ---------- celebrations (birthday wishes etc.) ----------
+export function celebrate() { window.dispatchEvent(new CustomEvent('kin:confetti')); }
+export const isCelebration = (p) => p?.effect === 'confetti' || (p?.t === 'text' && /\b(happy birthday|joyeux anniversaire|feliz cumplea|shnorhavor|congrat)/i.test(p.text || ''));
 
 async function senderKey(deviceId) {
   if (keyCache.has(deviceId)) return keyCache.get(deviceId);
@@ -240,7 +274,7 @@ async function ingest(m, { live = false } = {}) {
   }
   let rec = {
     id: m.id, chatId: m.chatId, seq: m.seq, senderId: m.senderId, senderDevice: m.senderDevice, createdAt: m.createdAt,
-    expiresAt: m.expiresAt, kind: m.kind, counts: m.counts, body: m.body, status: 'sent',
+    expiresAt: m.expiresAt, kind: m.kind, counts: m.counts, body: m.body, status: 'sent', sendAt: undefined, alert: m.alert || undefined,
     seen: m.senderId === state.me.id || !m.counts,
   };
   if (existing) rec = { ...existing, ...rec, seen: existing.seen };
@@ -270,6 +304,7 @@ async function ingest(m, { live = false } = {}) {
     if (waiting) { pending.delete(rec.id); waiting.forEach(applyEvent); }
   }
   if (live && !rec.isEvent && rec.counts && rec.senderId !== state.me.id) notifyIncoming(rec);
+  if (live && !rec.isEvent && rec.senderId !== state.me.id && state.activeChat === rec.chatId && isCelebration(rec.p) && document.visibilityState === 'visible') celebrate();
   // a message from someone ends their "typing..." right away
   if (live && rec.senderId && state.typing[rec.chatId]?.[rec.senderId]) {
     const typing = { ...state.typing, [rec.chatId]: { ...state.typing[rec.chatId] } };
@@ -380,6 +415,13 @@ function onSocket(e) {
     case 'status':
       loadStatuses();
       break;
+    case 'scheduled': {
+      const m = byId.get(e.id);
+      if (!m) break;
+      if (e.cancelled) touch({ ...m, hidden: true });
+      else if (e.sent) touch({ ...m, status: 'sent', seq: e.seq, createdAt: e.createdAt, sendAt: undefined });
+      break;
+    }
     case 'call':
       callHandlers.forEach((h) => h(e));
       break;
@@ -407,19 +449,24 @@ async function chatDevices(chatId, force) {
   return list;
 }
 
-export async function send(chatId, payload, { counts = true } = {}) {
-  const id = randomId();
+export async function send(chatId, payload, { counts = true, sendAt = 0, id = randomId(), alert = false } = {}) {
   const isEvent = EVENT_TYPES.has(payload.t);
   const chat = state.chats[chatId];
   const rec = {
-    id, chatId, senderId: state.me.id, senderDevice: device.deviceId, createdAt: Date.now(), kind: 'e2e', counts: counts && !isEvent,
-    p: payload, status: 'sending', seen: true, ackd: true, isEvent,
+    id, chatId, senderId: state.me.id, senderDevice: device.deviceId, createdAt: sendAt || Date.now(), kind: 'e2e', counts: counts && !isEvent,
+    p: payload, status: 'sending', seen: true, ackd: true, isEvent, sendAt: sendAt || undefined, alert: alert || undefined,
     expiresAt: chat?.disappearing ? Date.now() + chat.disappearing * 1000 : null,
   };
   touch(rec);
-  if (isEvent) applyEvent(rec);
+  // a scheduled event (like a time-capsule key) only takes effect when the server delivers it
+  if (isEvent && !sendAt) applyEvent(rec);
+  if (payload.effect === 'confetti' && !sendAt) celebrate();
   await deliver(rec);
   return rec;
+}
+export async function cancelScheduled(m) {
+  await api(`/scheduled/${m.id}`, { method: 'DELETE' }).catch(() => {});
+  touch({ ...m, hidden: true });
 }
 
 async function deliver(rec) {
@@ -430,8 +477,10 @@ async function deliver(rec) {
       const devices = await chatDevices(rec.chatId, force);
       const envelopes = await sealForDevices(devices, rawKey, device.privateKey, rec.id);
       try {
-        const res = await api(`/chats/${rec.chatId}/messages`, { method: 'POST', body: { id: rec.id, ct, iv, envelopes, counts: rec.counts } });
+        const res = await api(`/chats/${rec.chatId}/messages`, { method: 'POST', body: { id: rec.id, ct, iv, envelopes, counts: rec.counts, sendAt: rec.sendAt, alert: rec.alert } });
         const cur = byId.get(rec.id) || rec;
+        if (res.scheduled) { touch({ ...cur, status: 'scheduled' }); return; }
+        if (cur.status === 'sent' && cur.seq) return; // already delivered via the live connection
         touch({ ...cur, status: 'sent', seq: res.seq || cur.seq, createdAt: res.createdAt || cur.createdAt, expiresAt: res.expiresAt ?? cur.expiresAt });
         return;
       } catch (e) {
@@ -497,8 +546,70 @@ export async function setChatState(chatId, patch) {
 }
 export function setDraft(chatId, text) { setState((s) => ({ drafts: { ...s.drafts, [chatId]: text } })); }
 export function openChat(chatId) {
+  // opening a chat with unread birthday wishes / congratulations plays the confetti
+  const party = chatId && (state.msgs[chatId] || []).some((m) => !m.seen && isCelebration(m.p));
   setState({ activeChat: chatId });
   if (chatId) markRead(chatId);
+  if (party) setTimeout(celebrate, 350);
+}
+
+// ---------------- live location ----------------
+// Shares your position into a chat for a set time; updates are end-to-end encrypted events.
+const liveWatches = new Map(); // messageId -> { watchId, timer }
+export async function startLiveLocation(chatId, minutes, { sos = false } = {}) {
+  if (!navigator.geolocation) { toast('Location is not available'); return; }
+  const pos = await new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, timeout: sos ? 8000 : 15000, maximumAge: sos ? 60000 : 0 }))
+    .catch(() => null);
+  if (!pos && !sos) { toast('Allow location access to share where you are'); return; }
+  const until = Date.now() + minutes * 60000;
+  const c = pos?.coords || {};
+  // SOS still goes out without a location fix; the alert matters more than the map
+  const rec = await send(chatId, { t: 'location', live: true, until, lat: c.latitude ?? null, lng: c.longitude ?? null, acc: c.accuracy ?? null, ...(sos ? { sos: true } : {}) }, { alert: sos });
+  if (!pos) return rec;
+  const list = ((await kvGet('liveShares')) || []).filter((s) => s.until > Date.now());
+  list.push({ id: rec.id, chatId, until });
+  await kvSet('liveShares', list);
+  watchLive(rec.id, chatId, until);
+}
+function watchLive(id, chatId, until) {
+  if (liveWatches.has(id) || until <= Date.now()) return;
+  let last = 0;
+  const watchId = navigator.geolocation.watchPosition((p) => {
+    if (Date.now() - last < 20000) return; // at most every 20 s
+    last = Date.now();
+    send(chatId, { t: 'liveloc', target: id, lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy });
+  }, () => {}, { enableHighAccuracy: true, maximumAge: 15000 });
+  const timer = setTimeout(() => stopLiveLocation(id, chatId), until - Date.now());
+  liveWatches.set(id, { watchId, timer });
+}
+export async function stopLiveLocation(id, chatId) {
+  const w = liveWatches.get(id);
+  if (w) { navigator.geolocation.clearWatch(w.watchId); clearTimeout(w.timer); liveWatches.delete(id); }
+  await send(chatId, { t: 'liveloc', target: id, stop: true });
+  await kvSet('liveShares', ((await kvGet('liveShares')) || []).filter((s) => s.id !== id));
+}
+export const isSharingLive = (id) => liveWatches.has(id);
+
+// ---------------- time capsules ----------------
+/** Seal content until `openAt`. The unlock key is a separate message the server only delivers then. */
+export async function sendCapsule(chatId, inner, openAt, note = '') {
+  const id = randomId();
+  const { sealed, key } = await sealCapsule(inner, `capsule|${id}`);
+  await send(chatId, { t: 'capsule', openAt, note: note.slice(0, 120), kind: inner.t === 'media' ? inner.media.kind : 'text', sealed }, { id });
+  await send(chatId, { t: 'capsulekey', target: id, key }, { sendAt: openAt, counts: false });
+}
+
+// ---------------- SOS ----------------
+export async function sendSos(chatId) {
+  return startLiveLocation(chatId, 60, { sos: true });
+}
+export async function ackSos(id) {
+  const list = (await kvGet('sosAck')) || [];
+  if (!list.includes(id)) await kvSet('sosAck', [...list.slice(-50), id]);
+}
+export const sosAcked = async () => (await kvGet('sosAck')) || [];
+async function resumeLiveShares() {
+  for (const s of (await kvGet('liveShares')) || []) if (s.until > Date.now()) watchLive(s.id, s.chatId, s.until);
 }
 
 export async function blockUser(userId, on) {
@@ -597,9 +708,11 @@ export function previewText(m) {
       const label = { image: 'Photo', video: 'Video', voice: 'Voice message', audio: 'Audio', file: p.media.name || 'Document', sticker: 'Sticker' }[p.media.kind] || 'Attachment';
       return text ? `${label} · ${text}` : label;
     }
-    case 'location': return p.live ? 'Live location' : 'Location';
+    case 'location': return p.sos ? 'SOS emergency alert' : p.live ? 'Live location' : 'Location';
     case 'contact': return `Contact: ${p.name}`;
     case 'poll': return `Poll: ${p.question}`;
+    case 'list': return `List: ${p.title}`;
+    case 'capsule': return m.capsuleOpened ? `Time capsule opened` : `Time capsule · opens ${new Date(p.openAt).toLocaleDateString()}`;
     case 'call': return `${p.video ? 'Video' : 'Voice'} call${p.status === 'missed' ? ' · missed' : p.status === 'declined' ? ' · declined' : ''}`;
     case 'event': return `Event: ${p.title}`;
     default: return 'Message';
@@ -636,7 +749,7 @@ export function searchMessages(q, chatId) {
   for (const m of byId.values()) {
     if (m.isEvent || m.hidden || m.deleted || !m.p) continue;
     if (chatId && m.chatId !== chatId) continue;
-    const text = (m.edited?.text ?? m.p.text ?? m.p.question ?? m.p.media?.name ?? '').toLowerCase();
+    const text = (m.edited?.text ?? m.p.text ?? m.p.question ?? m.p.title ?? m.p.media?.name ?? '').toLowerCase();
     if (text.includes(needle)) out.push(m);
   }
   return out.sort((a, b) => b.createdAt - a.createdAt).slice(0, 200);

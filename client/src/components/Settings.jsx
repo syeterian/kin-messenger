@@ -9,6 +9,7 @@ import { hashPin } from '../lib/crypto.js';
 import { uploadPublic, prepareImage } from '../lib/media.js';
 import { Avatar, Modal, Toggle, listTime, useChatTitle } from './ui.jsx';
 import { squareCrop } from './ChatInfo.jsx';
+import { BirthdayPicker } from './Extras.jsx';
 import { notificationStatus, useBackHandler } from '../lib/native.js';
 
 export default function Settings() {
@@ -93,6 +94,7 @@ function Profile() {
       </div>
       <label className="field"><span>Name</span><input className="input" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== me.displayName && patchMe({ displayName: name })} /></label>
       <label className="field"><span>About</span><input className="input" value={about} maxLength={140} onChange={(e) => setAbout(e.target.value)} onBlur={() => about !== me.about && patchMe({ about })} /></label>
+      <div className="field"><span>Birthday (only month and day, so family gets a reminder)</span><BirthdayPicker value={me.birthday || ''} onChange={(v) => patchMe({ birthday: v })} /></div>
       <label className="field"><span>Username</span><input className="input mono" value={`@${me.username}`} disabled /></label>
       <button className="btn ghost" onClick={() => setPw({ current: '', next: '' })}><Key size={16} weight="bold" /> Change password</button>
       {pw && (
@@ -312,6 +314,32 @@ function Admin() {
           )}
         </div>
       ))}
+      <GifKey />
+    </div>
+  );
+}
+
+function GifKey() {
+  const [cfg, setCfg] = useState(null);
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api('/admin/gif-key').then(setCfg).catch(() => setCfg({ configured: false })); }, []);
+  async function save() {
+    setBusy(true);
+    try { setCfg(await api('/admin/gif-key', { method: 'PUT', body: { key: key.trim() } })); setKey(''); toast(key.trim() ? 'GIFs turned on' : 'GIF key removed'); } catch (e) { toast(e.message); }
+    setBusy(false);
+  }
+  return (
+    <div style={{ marginTop: 24 }}>
+      <h3 style={{ fontSize: 15, margin: '0 0 6px' }}>GIF search</h3>
+      <p className="muted" style={{ fontSize: 13, margin: '0 0 10px' }}>
+        {cfg?.configured ? 'GIFs are on for everyone. ' : 'Paste a free GIPHY API key to turn on GIF search for everyone. '}
+        Searches go through your Kin server, so GIPHY never sees who is searching.
+      </p>
+      <div className="row" style={{ gap: 8 }}>
+        <input className="input mono grow" type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder={cfg?.configured ? 'Replace key' : 'GIPHY API key'} aria-label="GIPHY API key" />
+        <button className="btn" disabled={busy || (!key.trim() && !cfg?.configured)} onClick={save}>{key.trim() || !cfg?.configured ? 'Save' : 'Remove'}</button>
+      </div>
     </div>
   );
 }

@@ -5,6 +5,8 @@ import { Avatar, Popover, MenuItem, listTime, useChatTitle } from './ui.jsx';
 import NewChat from './NewChat.jsx';
 import { useBackHandler } from '../lib/native.js';
 import { IosInstallBanner } from './IosGuide.jsx';
+import { isBirthday } from './Extras.jsx';
+import { Cake } from '@phosphor-icons/react';
 
 const FILTERS = [['all', 'All'], ['unread', 'Unread'], ['groups', 'Groups'], ['pinned', 'Pinned']];
 
@@ -149,7 +151,7 @@ function ChatRow({ row, i }) {
         <Avatar id={c.type === 'group' ? c.id : otherId} name={title} src={c.type === 'group' ? c.avatar : other?.avatar} size={48} online={other?.online && otherId !== me.id} group={c.type === 'group'} />
         <div className="grow">
           <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
-            <span className="name ellipsis">{title}</span>
+            <span className="name ellipsis">{title}{other && otherId !== me.id && isBirthday(other) && <Cake size={15} weight="fill" className="bday-cake" aria-label="Birthday today" />}</span>
             <span className={`time${unread && !muted ? ' unread' : ''}`}>{listTime(last?.createdAt || c.createdAt)}</span>
           </div>
           <div className="row" style={{ gap: 6, marginTop: 2 }}>

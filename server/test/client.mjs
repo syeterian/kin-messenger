@@ -28,12 +28,11 @@ export class Client {
       this.ws.on('error', reject);
     });
   }
-  async send(chatId, payload, counts = true) {
-    const id = randomId();
+  async send(chatId, payload, counts = true, { id = randomId(), sendAt, alert } = {}) {
     const devices = await this.req(`/chats/${chatId}/devices`);
     const { ct, iv, rawKey } = await encryptPayload(payload, `${chatId}|${id}`);
     const envelopes = await sealForDevices(devices, rawKey, this.key.privateKey, id);
-    await this.req(`/chats/${chatId}/messages`, { method: 'POST', body: { id, ct, iv, envelopes, counts } });
+    await this.req(`/chats/${chatId}/messages`, { method: 'POST', body: { id, ct, iv, envelopes, counts, sendAt, alert } });
     return id;
   }
   async open(m) {

@@ -3,7 +3,8 @@ import {
   Check, Checks, Clock, WarningCircle, ArrowBendUpLeft, CaretDown, Smiley, ShareFat, Copy, Star, PushPin, PencilSimple, Info, Trash,
   CheckSquare, Play, Pause, FileText, DownloadSimple, MapPin, Phone, VideoCamera, PhoneX, Prohibit, ArrowsClockwise, User, Timer, Lock,
 } from '@phosphor-icons/react';
-import { useStore, getState, react, toggleStar, pinMessage, deleteForMe, deleteForEveryone, vote, markViewed, resend, openDirect, openChat, previewText } from '../lib/store.js';
+import { useStore, getState, react, toggleStar, pinMessage, deleteForMe, deleteForEveryone, vote, markViewed, resend, openDirect, openChat, previewText, cancelScheduled, stopLiveLocation } from '../lib/store.js';
+import { ListCard, CapsuleCard, LiveLocationCard } from './Extras.jsx';
 import { mediaUrl, fmtBytes, fmtDur } from '../lib/media.js';
 import { saveUrl } from '../lib/native.js';
 import { toast } from '../lib/store.js';
@@ -13,7 +14,7 @@ const NAME_TONES = ['#9F2F2D', '#1F6C9F', '#346538', '#956400', '#6A4C93', '#8A5
 const nameTone = (id = '') => NAME_TONES[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % NAME_TONES.length];
 
 export function Ticks({ m }) {
-  if (m.status === 'sending') return <Clock size={13} weight="bold" />;
+  if (m.status === 'sending' || m.status === 'scheduled') return <Clock size={13} weight="bold" />;
   if (m.status === 'failed') return <WarningCircle size={14} weight="bold" color="var(--red)" />;
   const rs = Object.values(m.receipts || {});
   const meReads = getState().me.readReceipts !== false;
@@ -50,7 +51,25 @@ function VoicePlayer({ media, out }) {
   const [pos, setPos] = useState(0);
   const [rate, setRate] = useState(1);
   const bars = media.wave || Array.from({ length: 40 }, () => 30);
-  const toggle = () => { const a = audio.current; if (!a) return; if (a.paused) { a.playbackRate = rate; a.play(); } else a.pause(); };
+  const toggle = async () => {
+    const a = audio.current;
+    if (!a) return;
+    if (!a.paused) { a.pause(); return; }
+    // iPhone: play voice notes as "playback" audio (heard even with the silent switch on).
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* older iOS */ }
+    // iPhone plays silently if play() starts before the decrypted clip is fully loaded:
+    // load it completely first (only the very first time), then play.
+    if (a.readyState < 4) {
+      a.load();
+      await new Promise((res) => {
+        const done = () => { a.removeEventListener('canplaythrough', done); res(); };
+        a.addEventListener('canplaythrough', done);
+        setTimeout(done, 2500);
+      });
+    }
+    a.playbackRate = rate;
+    a.play().catch(() => {});
+  };
   const seek = (e) => { const a = audio.current; if (!a?.duration) return; const r = e.currentTarget.getBoundingClientRect(); a.currentTime = ((e.clientX - r.left) / r.width) * a.duration; };
   const cycle = () => { const n = rate === 1 ? 1.5 : rate === 1.5 ? 2 : 1; setRate(n); if (audio.current) audio.current.playbackRate = n; };
   return (
@@ -63,7 +82,7 @@ function VoicePlayer({ media, out }) {
         <div className="dur">{fmtDur(playing || pos ? (audio.current?.currentTime || 0) : media.duration)}</div>
       </div>
       <button className="chip" style={{ height: 24, padding: '0 8px', fontSize: 11, borderColor: 'currentColor', color: 'inherit', opacity: 0.7 }} onClick={cycle}>{rate}x</button>
-      {url && <audio ref={audio} src={url} preload="metadata" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
+      {url && <audio ref={audio} src={url} preload="auto" playsInline onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
         onEnded={() => { setPlaying(false); setPos(0); }} onTimeUpdate={(e) => setPos(e.target.currentTime / (e.target.duration || media.duration || 1))} />}
     </div>
   );
@@ -195,7 +214,7 @@ export default function Message({ m, prev, chat, selecting, selected, onSelect, 
     const k = p.media.kind;
     body = (
       <>
-        {k === 'image' && <MediaImage media={p.media} onOpen={() => onOpenMedia(m)} />}
+        {k === 'image' && <div style={{ position: 'relative' }}><MediaImage media={p.media} onOpen={() => onOpenMedia(m)} />{p.media.gif && <span className="gif-badge">GIF</span>}</div>}
         {k === 'video' && (
           <div className="media-video" onClick={() => onOpenMedia(m)} style={{ cursor: 'pointer' }}>
             <img className="media-img" src={p.media.thumb} alt="Video" style={{ aspectRatio: p.media.w && p.media.h ? `${p.media.w}/${p.media.h}` : '4/3' }} />
@@ -208,7 +227,15 @@ export default function Message({ m, prev, chat, selecting, selected, onSelect, 
         {text && <div className="text" style={{ padding: mediaOnly ? 0 : '4px 2px 0' }}><RichText text={text} mentions={p.mentions} /></div>}
       </>
     );
-  } else if (p.t === 'location') body = <LocationCard p={p} />;
+  } else if (p.t === 'location' && (p.live || p.sos)) body = <LiveLocationCard m={m} mine={mine} onStop={() => stopLiveLocation(m.id, m.chatId)} />;
+  else if (p.t === 'location') body = <LocationCard p={p} />;
+  else if (p.t === 'list') body = <ListCard m={m} />;
+  else if (p.t === 'capsule') body = <CapsuleCard m={m} renderInner={(q) => (
+    <>
+      {q.t === 'media' && q.media?.kind === 'image' && <MediaImage media={q.media} onOpen={() => onOpenMedia({ ...m, p: q })} />}
+      {q.text && <div className="text" style={{ padding: '4px 2px 0' }}><RichText text={q.text} /></div>}
+    </>
+  )} />;
   else if (p.t === 'poll') body = <Poll m={m} />;
   else if (p.t === 'contact') {
     const u = users[p.userId];
@@ -247,7 +274,8 @@ export default function Message({ m, prev, chat, selecting, selected, onSelect, 
             {m.pinned ? <PushPin size={11} weight="fill" /> : null}
             {m.expiresAt ? <Timer size={11} weight="bold" /> : null}
             {m.edited && !m.deleted && <span>Edited</span>}
-            <span>{timeOf(m.createdAt)}</span>
+            {m.status === 'scheduled' && <span>Scheduled ·</span>}
+            <span>{m.status === 'scheduled' && new Date(m.createdAt).toDateString() !== new Date().toDateString() ? new Date(m.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' : ''}{timeOf(m.createdAt)}</span>
             {mine && !m.deleted && <Ticks m={m} />}
           </span>
           {reactions.length > 0 && (
@@ -292,6 +320,7 @@ export default function Message({ m, prev, chat, selecting, selected, onSelect, 
               {mine && <MenuItem icon={Info} onClick={() => { onInfo(m); close(); }}>Info</MenuItem>}
             </>
           )}
+          {m.status === 'scheduled' && <MenuItem icon={Clock} danger onClick={() => { cancelScheduled(m); close(); }}>Cancel scheduled</MenuItem>}
           <MenuItem icon={CheckSquare} onClick={() => { onSelect(m); close(); }}>Select</MenuItem>
           <div className="menu-sep" />
           <MenuItem icon={Trash} danger onClick={() => { deleteForMe([m.id]); close(); }}>Delete for me</MenuItem>

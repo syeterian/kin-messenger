@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Smiley, Paperclip, Microphone, PaperPlaneRight, X, Image as ImageIcon, Camera, FileText, MapPin, AddressBook, ChartBar, Trash, Stop,
-  PencilSimple, Plus, LockKey,
+  PencilSimple, Plus, LockKey, ListChecks, Clock, Hourglass, Siren,
 } from '@phosphor-icons/react';
+import { GifPanel, sendPickedGif, sendGifBlob, ListModal, ScheduleModal, LocationModal, CapsuleModal, SosConfirm } from './Extras.jsx';
 import { useStore, getState, send, sendText, editMessage, sendTyping, setDraft, toast, previewText } from '../lib/store.js';
 import { uploadEncrypted, prepareImage, prepareVideo, VoiceRecorder, waveform, fmtDur, fmtBytes } from '../lib/media.js';
 import { Popover, EmojiPanel, Modal, Toggle, Avatar } from './ui.jsx';
@@ -116,12 +117,14 @@ export default function Composer({ chat, reply, setReply, editing, setEditing })
     } catch (e) { toast(e.message); }
   }
 
+  const [emojiTab, setEmojiTab] = useState('emoji');
   function shareLocation() {
     setAttach(null);
     if (!navigator.geolocation) return toast('Location is not available');
+    setModal({ type: 'location', pos: null });
     navigator.geolocation.getCurrentPosition(
-      (pos) => setModal({ type: 'location', pos }),
-      () => toast('Allow location access to share where you are'),
+      (pos) => setModal((m) => (m?.type === 'location' ? { ...m, pos } : m)),
+      () => { setModal(null); toast('Allow location access to share where you are'); },
       { enableHighAccuracy: true, timeout: 15000 },
     );
   }
@@ -176,7 +179,17 @@ export default function Composer({ chat, reply, setReply, editing, setEditing })
       <input ref={camIn} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { setFiles([...e.target.files]); e.target.value = ''; }} />
       <input ref={docIn} type="file" multiple hidden onChange={(e) => { setFiles([...e.target.files].map((f) => Object.assign(f, { asDoc: true }))); e.target.value = ''; }} />
 
-      {emoji && <Popover anchor={emoji} onClose={() => setEmoji(null)}><EmojiPanel onPick={(e) => { setText((t) => t + e); ta.current?.focus(); }} /></Popover>}
+      {emoji && (
+        <Popover anchor={emoji} onClose={() => setEmoji(null)}>
+          <div className="seg-tabs">
+            <button className={emojiTab === 'emoji' ? 'on' : ''} onClick={() => setEmojiTab('emoji')}>Emoji</button>
+            <button className={emojiTab === 'gif' ? 'on' : ''} onClick={() => setEmojiTab('gif')}>GIF</button>
+          </div>
+          {emojiTab === 'emoji'
+            ? <EmojiPanel onPick={(e) => { setText((t) => t + e); ta.current?.focus(); }} />
+            : <GifPanel onPick={(g) => { setEmoji(null); sendPickedGif(chat.id, g, reply ? { replyTo: reply.id } : {}); setReply(null); }} />}
+        </Popover>
+      )}
       {attach && (
         <Popover anchor={attach} onClose={() => setAttach(null)} align="end">
           <div className="attach-grid">
@@ -187,6 +200,10 @@ export default function Composer({ chat, reply, setReply, editing, setEditing })
               [MapPin, 'Location', 'green', shareLocation],
               [AddressBook, 'Contact', 'blue', () => setModal({ type: 'contact' })],
               [ChartBar, 'Poll', 'yellow', () => setModal({ type: 'poll' })],
+              [ListChecks, 'Shared list', 'green', () => setModal({ type: 'list' })],
+              [Clock, 'Send later', 'blue', () => setModal({ type: 'schedule' })],
+              [Hourglass, 'Time capsule', 'yellow', () => setModal({ type: 'capsule' })],
+              ...(chat.members.length > 1 ? [[Siren, 'SOS', 'red', () => setModal({ type: 'sos' })]] : []),
             ].map(([I, label, c, fn]) => (
               <button key={label} onClick={() => { setAttach(null); fn(); }}>
                 <span className="ai" style={{ background: `var(--pale-${c})`, color: `var(--${c})` }}><I size={22} weight="bold" /></span>{label}
@@ -199,15 +216,15 @@ export default function Composer({ chat, reply, setReply, editing, setEditing })
       {modal?.type === 'poll' && <PollModal onClose={() => setModal(null)} onSend={(p) => { send(chat.id, p); setModal(null); }} />}
       {modal?.type === 'contact' && <ContactModal onClose={() => setModal(null)} onSend={(u) => { send(chat.id, { t: 'contact', userId: u.id, name: u.displayName }); setModal(null); }} />}
       {modal?.type === 'location' && (
-        <Modal title="Send location" onClose={() => setModal(null)} foot={<><button className="btn ghost" onClick={() => setModal(null)}>Cancel</button><button className="btn" onClick={() => {
+        <LocationModal chatId={chat.id} pos={modal.pos} onClose={() => setModal(null)} onSendOnce={(label) => {
           const c = modal.pos.coords;
-          send(chat.id, { t: 'location', lat: c.latitude, lng: c.longitude, acc: c.accuracy, label: modal.label || '' });
-          setModal(null);
-        }}>Send</button></>}>
-          <p style={{ margin: 0 }}>Your current location, accurate to about {Math.round(modal.pos.coords.accuracy)} m.</p>
-          <label className="field"><span>Label (optional)</span><input className="input" placeholder="e.g. Parking spot" onChange={(e) => setModal({ ...modal, label: e.target.value })} /></label>
-        </Modal>
+          send(chat.id, { t: 'location', lat: c.latitude, lng: c.longitude, acc: c.accuracy, label: label || '' });
+        }} />
       )}
+      {modal?.type === 'list' && <ListModal onClose={() => setModal(null)} onSend={(p) => { send(chat.id, p); setModal(null); }} />}
+      {modal?.type === 'schedule' && <ScheduleModal chatId={chat.id} initialText={text} onClose={() => setModal(null)} onScheduled={() => { setText(''); setDraft(chat.id, ''); }} />}
+      {modal?.type === 'capsule' && <CapsuleModal chatId={chat.id} onClose={() => setModal(null)} />}
+      {modal?.type === 'sos' && <SosConfirm chat={chat} onClose={() => setModal(null)} />}
     </div>
   );
 }
@@ -231,6 +248,10 @@ function SendMedia({ files, chat, reply, onDone }) {
       for (let i = 0; i < files.length; i++) {
         const f = files[i];
         if (f.size > 100 * 1024 * 1024) { toast(`${f.name} is larger than 100 MB`); continue; }
+        if (!f.asDoc && f.type === 'image/gif' && !viewOnce) {
+          await sendGifBlob(chat.id, f, { payload: { ...(i === files.length - 1 && caption.trim() ? { text: caption.trim() } : {}), ...(i === 0 && reply ? { replyTo: reply.id } : {}) } });
+          continue;
+        }
         let media;
         if (!f.asDoc && f.type.startsWith('image/') && f.type !== 'image/gif') {
           const img = await prepareImage(f, hd);
