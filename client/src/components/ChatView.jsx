@@ -119,8 +119,8 @@ export default function ChatView({ chatId }) {
 
   function exportChat() {
     const lines = list.map((m) => `[${new Date(m.createdAt).toLocaleString()}] ${m.kind === 'system' ? '' : `${m.senderId === me.id ? me.displayName : users[m.senderId]?.displayName}: `}${previewText(m)}`);
-    const blob = new Blob([`Kin chat with ${title}\nExported ${new Date().toLocaleString()}\n\n${lines.join('\n')}`], { type: 'text/plain' });
-    saveBlob(blob, `Kin - ${title}.txt`).then((ok) => ok && toast('Chat exported to Downloads'));
+    const blob = new Blob([`Klei chat with ${title}\nExported ${new Date().toLocaleString()}\n\n${lines.join('\n')}`], { type: 'text/plain' });
+    saveBlob(blob, `Klei - ${title}.txt`).then((ok) => ok && toast('Chat exported to Downloads'));
     setMenu(null);
   }
 

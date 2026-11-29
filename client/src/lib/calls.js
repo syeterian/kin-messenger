@@ -20,11 +20,11 @@ async function ice() {
   return iceServers;
 }
 
-// Kin's own ringtone (incoming) and ringback (outgoing): original sounds in /public.
+// Klei's own ringtone (incoming) and ringback (outgoing): original sounds in /public.
 let ringAudio = null;
 function ring(incoming) {
   stopRing();
-  // In the Android app with Kin in the background, the native call notification rings instead.
+  // In the Android app with Klei in the background, the native call notification rings instead.
   if (incoming && isNative && document.visibilityState === 'hidden') return;
   ringAudio = new Audio(incoming ? '/ring.mp3' : '/ringback.mp3');
   ringAudio.loop = true;

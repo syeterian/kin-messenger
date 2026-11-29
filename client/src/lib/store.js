@@ -125,7 +125,7 @@ async function init(me) {
     onClose: () => setState({ connected: false }),
   });
   if (isNative) {
-    // In the Android app, leave "online" when Kin is in the background (unless on a call).
+    // In the Android app, leave "online" when Klei is in the background (unless on a call).
     let idle;
     document.addEventListener('visibilitychange', () => {
       clearTimeout(idle);
@@ -747,7 +747,7 @@ export function systemText(m) {
   const list = (ids) => (ids || []).map(nameOf).join(', ');
   switch (b.t) {
     case 'created': return `${who} created the group "${b.name}"`;
-    case 'joined': return `${who} joined Kin with ${b.by === state.me?.id ? 'your' : `${nameOf(b.by)}'s`} invite`;
+    case 'joined': return `${who} joined Klei with ${b.by === state.me?.id ? 'your' : `${nameOf(b.by)}'s`} invite`;
     case 'added': return `${who} added ${list(b.users)}`;
     case 'removed': return `${who} removed ${list(b.users)}`;
     case 'left': return `${who} left`;
@@ -791,7 +791,7 @@ async function setupPush() {
 export async function enableNotifications() {
   if (isNative) {
     const st = await requestNativeNotifications();
-    if (st !== 'granted') { toast('Notifications are off. Turn them on in Android Settings > Apps > Kin.'); return false; }
+    if (st !== 'granted') { toast('Notifications are off. Turn them on in Android Settings > Apps > Klei.'); return false; }
     toast('Notifications on');
     return true;
   }

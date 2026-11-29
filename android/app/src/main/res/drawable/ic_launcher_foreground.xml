@@ -1,12 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Kin mark: the "K" and pale-green dot from icon.svg, centred in the 108dp adaptive-icon safe zone. -->
+<!-- Klei mark: a lowercase k whose ascender is the bow of a key. Same geometry as client/public/icon.svg. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="512" android:viewportHeight="512">
-    <group android:scaleX="0.62" android:scaleY="0.62" android:pivotX="256" android:pivotY="256">
-        <path android:fillColor="#F7F6F3"
-            android:pathData="M156,136h44v104l92,-104h56l-98,108 104,132h-56l-79,-104 -19,21v83h-44z" />
-        <path android:fillColor="#EDF3EC"
-            android:pathData="M372,350a22,22 0,1 1,0 44a22,22 0,1 1,0 -44z" />
-    </group>
+    <path android:fillColor="#F7F6F3" android:pathData="M214.66,234.88 L244.10,234.88 L244.10,360.32 L214.66,360.32 Z M217.92,317.80 L270.37,252.80 L308.19,252.80 L240.84,336.28 Z M278.93,285.88 L326.14,360.32 L291.28,360.32 L254.07,301.64 Z" />
+    <path android:fillColor="#C9A35A" android:fillType="evenOdd" android:pathData="M185.86,195.20 a43.52,43.52 0 1,0 87.04,0 a43.52,43.52 0 1,0 -87.04,0 Z M212.74,195.20 a16.64,16.64 0 1,1 33.28,0 a16.64,16.64 0 1,1 -33.28,0 Z" />
 </vector>

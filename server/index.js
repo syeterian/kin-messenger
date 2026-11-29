@@ -129,8 +129,8 @@ async function pushNotify(m, userIds) {
   for (const uid of userIds) {
     const st = get('SELECT muted_until FROM chat_members WHERE chat_id = ? AND user_id = ?', m.chat_id, uid);
     if (!st || (st.muted_until > now() && !m.alert)) continue;
-    const title = m.alert ? `SOS from ${sender?.display_name || 'family'}` : chat.type === 'group' ? chat.name : sender?.display_name || 'Kin';
-    const body = m.alert ? 'Emergency alert. Open Kin to see their live location.' : chat.type === 'group' && sender ? `${sender.display_name}: new message` : 'New message';
+    const title = m.alert ? `SOS from ${sender?.display_name || 'family'}` : chat.type === 'group' ? chat.name : sender?.display_name || 'Klei';
+    const body = m.alert ? 'Emergency alert. Open Klei to see their live location.' : chat.type === 'group' && sender ? `${sender.display_name}: new message` : 'New message';
     for (const s of all('SELECT * FROM push_subs WHERE user_id = ?', uid)) {
       webpush.sendNotification(json(s.sub), JSON.stringify({ title, body, chatId: m.chat_id, tag: m.alert ? `sos-${m.id}` : m.chat_id, sos: !!m.alert }), { TTL: m.alert ? 86400 : 3600, urgency: m.alert ? 'high' : 'normal' })
         .catch((e) => { if (e.statusCode === 404 || e.statusCode === 410) run('DELETE FROM push_subs WHERE endpoint = ?', s.endpoint); });
@@ -258,7 +258,7 @@ app.post('/api/auth/register', limit('register', 10, 15 * 60_000), wrap((req, re
   let inv = null;
   if (!first) {
     inv = get('SELECT * FROM invites WHERE code = ?', String(invite || '').toUpperCase().trim());
-    if (!inv || inv.used_by || inv.expires_at < now()) fail(403, 'Kin is invite-only. Ask a family member for an invite code.');
+    if (!inv || inv.used_by || inv.expires_at < now()) fail(403, 'Klei is invite-only. Ask a family member for an invite code.');
   }
   if (get('SELECT id FROM users WHERE username = ?', username)) fail(409, 'That username is taken.');
   const id = newId();

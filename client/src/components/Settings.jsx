@@ -33,8 +33,8 @@ export default function Settings() {
     ['devices', Devices, 'Linked devices', 'See and sign out devices'],
     ['invites', UserPlus, 'Invite family & friends', 'Create invite codes'],
     ['starred', Star, 'Starred messages', ''],
-    ['security', ShieldCheck, 'How Kin keeps you safe', 'Encryption, data, and limits'],
-    ...(me.isAdmin ? [['admin', Crown, 'Admin', 'Members of this Kin space']] : []),
+    ['security', ShieldCheck, 'How Klei keeps you safe', 'Encryption, data, and limits'],
+    ...(me.isAdmin ? [['admin', Crown, 'Admin', 'Members of this Klei space']] : []),
   ];
   return (
     <>
@@ -57,7 +57,7 @@ export default function Settings() {
             <span className="si"><SignOut size={18} weight="bold" /></span><span className="grow">Sign out</span>
           </button>
         </div>
-        <div className="lockline" style={{ padding: '8px 16px 24px' }}><LockKey size={13} weight="bold" /> Kin 0.1 · your messages are end-to-end encrypted</div>
+        <div className="lockline" style={{ padding: '8px 16px 24px' }}><LockKey size={13} weight="bold" /> Klei 0.1 · your messages are end-to-end encrypted</div>
       </div>
     </>
   );
@@ -122,7 +122,7 @@ function Privacy() {
       <div className="setting"><span className="grow">Last seen<div className="sd">If off, you can't see other people's last seen either</div></span><Toggle on={p.lastSeen !== 'nobody'} onChange={(v) => set('lastSeen', v ? 'everyone' : 'nobody')} label="Last seen" /></div>
       <div className="setting"><span className="grow">Show when I'm online</span><Toggle on={p.online !== 'nobody'} onChange={(v) => set('online', v ? 'everyone' : 'nobody')} label="Online" /></div>
       <div className="setting"><span className="grow">Read receipts<div className="sd">If off, you won't send or see blue ticks</div></span><Toggle on={p.readReceipts !== false} onChange={(v) => set('readReceipts', v)} label="Read receipts" /></div>
-      <div className="setting"><span className="grow">App lock<div className="sd">{lock ? `PIN required after ${lock.after >= 60 ? `${lock.after / 60} min` : 'leaving the app'}` : 'Ask for a PIN when Kin opens'}</div></span>
+      <div className="setting"><span className="grow">App lock<div className="sd">{lock ? `PIN required after ${lock.after >= 60 ? `${lock.after / 60} min` : 'leaving the app'}` : 'Ask for a PIN when Klei opens'}</div></span>
         <Toggle on={!!lock} onChange={(v) => (v ? setPinModal(true) : saveSettings({ lock: null }))} label="App lock" />
       </div>
       <div className="block-sec" style={{ padding: '16px 0 0' }}>
@@ -170,12 +170,12 @@ function Notifications() {
   }, []);
   return (
     <div>
-      <div className="setting"><span className="grow">Notifications on this device<div className="sd">{perm === 'granted' ? 'On' : perm === 'denied' ? 'Blocked' : perm === 'unsupported' ? 'Not supported here. On iPhone, add Kin to the Home Screen first.' : 'Off'}</div></span>
+      <div className="setting"><span className="grow">Notifications on this device<div className="sd">{perm === 'granted' ? 'On' : perm === 'denied' ? 'Blocked' : perm === 'unsupported' ? 'Not supported here. On iPhone, add Klei to the Home Screen first.' : 'Off'}</div></span>
         {perm !== 'granted' && perm !== 'unsupported' && <button className="btn sm" disabled={busy} onClick={async () => { setBusy(true); await enableNotifications(); setPerm(notificationStatus()); setBusy(false); }}>Turn on</button>}
       </div>
       {perm === 'denied' && (
         <p className="err" style={{ fontSize: 13 }}>
-          Notifications were blocked. In the Kin app: open your phone's Settings, then Apps, Kin, Notifications, and turn them on.
+          Notifications were blocked. In the Klei app: open your phone's Settings, then Apps, Klei, Notifications, and turn them on.
           In a browser: tap the icon left of the address, then Permissions, Notifications, Allow.
         </p>
       )}
@@ -226,7 +226,7 @@ export function InviteModal({ onClose }) {
     <Modal title="Invite someone" onClose={onClose} foot={code ? <button className="btn" onClick={onClose}>Done</button> : <button className="btn" onClick={async () => { try { setCode((await api('/invites', { method: 'POST', body: { note } })).code); } catch (e) { toast(e.message); } }}>Create invite</button>}>
       {!code ? (
         <>
-          <p style={{ margin: 0 }}>Kin is for family and friends only. Each invite works once and expires after 7 days.</p>
+          <p style={{ margin: 0 }}>Klei is for family and friends only. Each invite works once and expires after 7 days.</p>
           <label className="field"><span>Who is it for? (only you see this)</span><input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Aunt Lena" maxLength={60} /></label>
         </>
       ) : (
@@ -234,7 +234,7 @@ export function InviteModal({ onClose }) {
           <div className="safety" style={{ gridTemplateColumns: '1fr', textAlign: 'center', fontSize: 22 }}>{code}</div>
           <div className="row">
             <button className="btn ghost grow" onClick={() => { navigator.clipboard.writeText(link); toast('Invite link copied'); }}><Copy size={16} weight="bold" /> Copy link</button>
-            {navigator.share && <button className="btn ghost grow" onClick={() => navigator.share({ title: 'Join me on Kin', text: 'Join our private family chat on Kin', url: link }).catch(() => {})}>Share</button>}
+            {navigator.share && <button className="btn ghost grow" onClick={() => navigator.share({ title: 'Join me on Klei', text: 'Join our private family chat on Klei', url: link }).catch(() => {})}>Share</button>}
           </div>
           <p className="muted" style={{ margin: 0, fontSize: 13 }}>Send this privately. Anyone with the link can create one account.</p>
         </>
@@ -301,7 +301,7 @@ function Admin() {
   }
   return (
     <div>
-      <p className="muted" style={{ fontSize: 13 }}>Everyone who joined this Kin space. Admins can see all invites. Removing someone signs them out everywhere and stops new messages reaching them.</p>
+      <p className="muted" style={{ fontSize: 13 }}>Everyone who joined this Klei space. Admins can see all invites. Removing someone signs them out everywhere and stops new messages reaching them.</p>
       {all.map((u) => (
         <div key={u.id} className="setting">
           <Avatar id={u.id} name={u.displayName} src={u.avatar} size={36} />
@@ -309,7 +309,7 @@ function Admin() {
           {u.id !== me.id && (
             <>
               <button className="icon-btn" title={u.isAdmin ? 'Remove admin' : 'Make admin'} onClick={() => act(u, { isAdmin: !u.isAdmin })}>{u.isAdmin ? <Check size={16} weight="bold" /> : <Crown size={16} weight="bold" />}</button>
-              <button className="icon-btn" title="Remove from Kin" onClick={() => confirm(`Remove ${u.displayName} from Kin?`) && act(u, { disabled: true })}><Prohibit size={16} weight="bold" /></button>
+              <button className="icon-btn" title="Remove from Klei" onClick={() => confirm(`Remove ${u.displayName} from Klei?`) && act(u, { disabled: true })}><Prohibit size={16} weight="bold" /></button>
             </>
           )}
         </div>
@@ -334,7 +334,7 @@ function GifKey() {
       <h3 style={{ fontSize: 15, margin: '0 0 6px' }}>GIF search</h3>
       <p className="muted" style={{ fontSize: 13, margin: '0 0 10px' }}>
         {cfg?.configured ? 'GIFs are on for everyone. ' : 'Paste a free GIPHY API key to turn on GIF search for everyone. '}
-        Searches go through your Kin server, so GIPHY never sees who is searching.
+        Searches go through your Klei server, so GIPHY never sees who is searching.
       </p>
       <div className="row" style={{ gap: 8 }}>
         <input className="input mono grow" type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder={cfg?.configured ? 'Replace key' : 'GIPHY API key'} aria-label="GIPHY API key" />
@@ -349,7 +349,7 @@ function Security() {
     ['End-to-end encryption', 'Messages, photos, videos, voice notes, files, polls, reactions and statuses are encrypted on your device with AES-256-GCM. Keys are exchanged per device with ECDH P-256. The server stores only ciphertext.'],
     ['Calls', 'Voice and video go directly between devices over WebRTC with DTLS-SRTP encryption. The server only passes the connection handshake along.'],
     ['Invite-only', 'Nobody can sign up without a one-time invite from an existing member. Admins can remove anyone.'],
-    ['No phone number, no contact upload', 'You join with a username. Kin never reads your address book.'],
+    ['No phone number, no contact upload', 'You join with a username. Klei never reads your address book.'],
     ['No link previews, no trackers', 'Links aren\'t fetched in the background, so nobody learns what you shared. No analytics or ads.'],
     ['Photo privacy', 'Photos are re-encoded before sending, which strips hidden location (GPS) data.'],
     ['Disappearing and view-once', 'Set chats to delete after 24 hours, 7 days or 90 days. Send photos that can be opened once.'],

@@ -32,7 +32,7 @@ export default function Auth() {
   async function submit(e) {
     e.preventDefault();
     setErr('');
-    if (!window.isSecureContext) { setErr('Kin needs a secure (https) connection to protect your keys.'); return; }
+    if (!window.isSecureContext) { setErr('Klei needs a secure (https) connection to protect your keys.'); return; }
     setBusy(true);
     try {
       await authenticate(mode === 'login' ? 'login' : 'register', mode === 'login' ? { username: form.username, password: form.password } : form);
@@ -51,7 +51,7 @@ export default function Auth() {
   return (
     <div className="auth">
       <div className="auth-side">
-        <div className="row"><img src="/icon.svg" alt="" width="34" height="34" style={{ borderRadius: 8 }} /><b style={{ fontSize: 18, color: 'var(--ink)' }}>Kin</b></div>
+        <div className="row"><img src="/icon.svg" alt="" width="34" height="34" style={{ borderRadius: 8 }} /><b style={{ fontSize: 18, color: 'var(--ink)' }}>Klei</b></div>
         <h1 className="fade-in">A private place to talk with the people you love.</h1>
         <div className="points">
           {points.map(([I, bg, t, d], i) => (

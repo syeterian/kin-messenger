@@ -76,12 +76,12 @@ export default function App() {
       if (chats[id]?.state?.mutedUntil > Date.now()) continue;
       unread += msgs[id].filter((m) => !m.seen).length;
     }
-    document.title = unread ? `(${unread}) Kin` : 'Kin';
+    document.title = unread ? `(${unread}) Klei` : 'Klei';
     navigator.setAppBadge?.(unread || undefined).catch?.(() => {});
   }, [msgs, chats, phase]);
 
   if (phase === 'loading') {
-    return <div style={{ height: '100dvh', display: 'grid', placeItems: 'center' }}><img src="/icon.svg" alt="Kin" width="56" height="56" style={{ borderRadius: 14, opacity: 0.9 }} /></div>;
+    return <div style={{ height: '100dvh', display: 'grid', placeItems: 'center' }}><img src="/icon.svg" alt="Klei" width="56" height="56" style={{ borderRadius: 14, opacity: 0.9 }} /></div>;
   }
   if (phase === 'auth') return <><Auth /><Toast /></>;
   if (locked) return <Lock />;
@@ -92,7 +92,7 @@ export default function App() {
   return (
     <div className={`app${active ? ' chat-open' : ''}`}>
       <nav className="rail" aria-label="Sections">
-        <img className="logo" src="/icon.svg" alt="Kin" />
+        <img className="logo" src="/icon.svg" alt="Klei" />
         {TABS.map(([k, label, I]) => (
           <button key={k} className={`icon-btn${tab === k ? ' on' : ''}`} onClick={() => setTab(k)} title={label} aria-label={label}>
             <I size={22} weight={tab === k ? 'fill' : 'bold'} />
@@ -116,7 +116,7 @@ export default function App() {
           <div className="empty-main">
             <div>
               <img src="/icon.svg" alt="" width="64" height="64" style={{ borderRadius: 16 }} />
-              <h2>Kin for your family</h2>
+              <h2>Klei for your family</h2>
               <p>Pick a conversation, or start one with the pencil button. Everything you send is encrypted on this device first.</p>
               <div className="lockline"><LockKey size={14} weight="bold" /> End-to-end encrypted</div>
             </div>

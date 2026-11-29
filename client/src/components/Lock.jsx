@@ -56,7 +56,7 @@ export default function Lock() {
     <div className="lock">
       <div className="card">
         <LockKey size={30} weight="bold" color="var(--ink)" />
-        <h2 style={{ margin: 0, fontWeight: 600, color: 'var(--ink)' }}>Kin is locked</h2>
+        <h2 style={{ margin: 0, fontWeight: 600, color: 'var(--ink)' }}>Klei is locked</h2>
         <div className="pin-dots">{Array.from({ length: len }, (_, i) => <i key={i} className={i < pin.length ? 'on' : ''} />)}</div>
         <div style={{ minHeight: 20, color: 'var(--red)', fontSize: 13 }}>{err}</div>
         <div className="keypad">

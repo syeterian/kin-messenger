@@ -1,4 +1,4 @@
-// End-to-end encryption for Kin.
+// End-to-end encryption for Klei.
 //
 // Every browser/device has its own ECDH P-256 key pair. The private key is created
 // non-extractable and lives only in this browser's IndexedDB; the server only ever

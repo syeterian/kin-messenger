@@ -234,7 +234,7 @@ function AddMembers({ chat, onClose }) {
           <Avatar id={u.id} name={u.displayName} src={u.avatar} size={38} /><span className="grow">{u.displayName}</span>
           <span className={`check-circle${sel.includes(u.id) ? ' on' : ''}`}>{sel.includes(u.id) && <Check size={13} weight="bold" />}</span>
         </button>
-      )) : <div className="muted">Everyone on Kin is already in this group. Invite more people from Settings.</div>}
+      )) : <div className="muted">Everyone on Klei is already in this group. Invite more people from Settings.</div>}
     </Modal>
   );
 }

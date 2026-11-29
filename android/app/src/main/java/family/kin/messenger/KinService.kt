@@ -31,8 +31,8 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * Keeps one quiet connection to YOUR Kin server so messages and calls can notify you
- * while Kin is closed. No Google/Firebase involved. The server never sends message
+ * Keeps one quiet connection to YOUR Klei server so messages and calls can notify you
+ * while Klei is closed. No Google/Firebase involved. The server never sends message
  * text (it can't read it), so notifications say who wrote, not what.
  */
 class KinService : Service() {
@@ -40,7 +40,7 @@ class KinService : Service() {
     companion object {
         private const val CH_SERVICE = "kin.service"
         private const val CH_MESSAGES = "kin.messages"
-        // v2: the Kin ringtone. Android never changes a channel's sound after creation, so it's a new channel.
+        // v2: the Klei ringtone. Android never changes a channel's sound after creation, so it's a new channel.
         private const val CH_CALLS = "kin.calls.v2"
         private const val CH_SOS = "kin.sos"
         private const val ID_SOS = 3
@@ -83,7 +83,7 @@ class KinService : Service() {
         createChannels()
         val n = NotificationCompat.Builder(this, CH_SERVICE)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Kin")
+            .setContentTitle("Klei")
             .setContentText("Ready for new messages")
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_MIN)
@@ -212,13 +212,13 @@ class KinService : Service() {
             .setAutoCancel(true)
             .setOnlyAlertOnce(false)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(NotificationCompat.Builder(this, CH_MESSAGES).setSmallIcon(R.drawable.ic_notification).setContentTitle("Kin").setContentText("New message").build())
+            .setPublicVersion(NotificationCompat.Builder(this, CH_MESSAGES).setSmallIcon(R.drawable.ic_notification).setContentTitle("Klei").setContentText("New message").build())
             .setContentIntent(openApp(chatId, chatId.hashCode()))
             .build()
         notify(chatId.hashCode(), n)
     }
 
-    /** Family SOS: rings like an alarm even when the chat is muted, and opens Kin over the lock screen. */
+    /** Family SOS: rings like an alarm even when the chat is muted, and opens Klei over the lock screen. */
     private fun onSos(chatId: String, who: String) {
         val open = openApp(chatId, ID_SOS, call = true)
         val n = NotificationCompat.Builder(this, CH_SOS)
@@ -284,7 +284,7 @@ class KinService : Service() {
     private fun createChannels() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CH_SERVICE, "Background connection", NotificationManager.IMPORTANCE_MIN).apply {
-            description = "Keeps Kin ready for new messages. You can hide this one."
+            description = "Keeps Klei ready for new messages. You can hide this one."
             setShowBadge(false)
         })
         nm.createNotificationChannel(NotificationChannel(CH_MESSAGES, "Messages", NotificationManager.IMPORTANCE_HIGH).apply {
@@ -302,7 +302,7 @@ class KinService : Service() {
         })
         nm.deleteNotificationChannel("kin.calls")
         nm.createNotificationChannel(NotificationChannel(CH_CALLS, "Calls", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Incoming voice and video calls (Kin ringtone)"
+            description = "Incoming voice and video calls (Klei ringtone)"
             enableVibration(true)
             vibrationPattern = longArrayOf(0, 400, 200, 400, 1400)
             setSound(android.net.Uri.parse("android.resource://$packageName/${R.raw.kin_ring}"),

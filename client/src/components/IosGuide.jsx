@@ -9,7 +9,7 @@ export const isStandalone = !devPreview && (navigator.standalone === true || mat
 const isIPad = /iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 // Chrome/Firefox/Edge on iOS and in-app browsers (Instagram, Facebook, Google app...) aren't Safari.
 export const isIOSSafari = devPreview || (isIOS && /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|Instagram|FBAN|FBAV|Line\/|Snapchat|DuckDuckGo/.test(ua));
-/** True when an iPhone user should first add Kin to the Home Screen. */
+/** True when an iPhone user should first add Klei to the Home Screen. */
 export const needsIOSInstall = isIOS && !isStandalone;
 
 function CopyButton({ text, label }) {
@@ -37,16 +37,16 @@ export default function IosGuide({ invite, inviter, onContinue }) {
   if (!isIOSSafari) {
     return (
       <div className="ios-guide">
-        <div className="ios-head"><Compass size={22} weight="bold" /><b>Open Kin in Safari</b></div>
-        <p className="muted">On iPhone, Kin installs from Safari. Copy this link, open <b>Safari</b>, paste it in the address bar and follow the steps there.</p>
+        <div className="ios-head"><Compass size={22} weight="bold" /><b>Open Klei in Safari</b></div>
+        <p className="muted">On iPhone, Klei installs from Safari. Copy this link, open <b>Safari</b>, paste it in the address bar and follow the steps there.</p>
         <CopyButton text={link} label="Copy link" />
       </div>
     );
   }
   return (
     <div className="ios-guide">
-      <div className="ios-head"><AppleLogo size={22} weight="fill" /><b>Set up Kin on your {isIPad ? 'iPad' : 'iPhone'}</b></div>
-      <p className="muted" style={{ margin: '0 0 4px' }}>{inviter && <><b style={{ color: 'var(--ink)' }}>{inviter} invited you.</b> </>}Kin works like an app from your Home Screen. That's also where notifications work. It takes 30 seconds.</p>
+      <div className="ios-head"><AppleLogo size={22} weight="fill" /><b>Set up Klei on your {isIPad ? 'iPad' : 'iPhone'}</b></div>
+      <p className="muted" style={{ margin: '0 0 4px' }}>{inviter && <><b style={{ color: 'var(--ink)' }}>{inviter} invited you.</b> </>}Klei works like an app from your Home Screen. That's also where notifications work. It takes 30 seconds.</p>
       <ol className="ios-steps">
         {invite && (
           <Step n={1}>
@@ -64,7 +64,7 @@ export default function IosGuide({ invite, inviter, onContinue }) {
           Scroll down, tap <b>Add to Home Screen</b> <span className="ios-ico"><PlusSquare size={18} weight="bold" /></span>, then <b>Add</b>.
         </Step>
         <Step n={invite ? 4 : 3}>
-          Open <b>Kin</b> from your Home Screen{invite ? <>, tap <b>I have an invite code</b> and paste the code.</> : ' and sign in.'}
+          Open <b>Klei</b> from your Home Screen{invite ? <>, tap <b>I have an invite code</b> and paste the code.</> : ' and sign in.'}
         </Step>
       </ol>
       <button type="button" className="ios-skip" onClick={onContinue}>Continue in Safari instead</button>
@@ -81,8 +81,8 @@ export function IosInstallBanner() {
     <div className="ios-banner">
       <PlusSquare size={20} weight="bold" style={{ flexShrink: 0 }} />
       <div className="grow">
-        <b>Add Kin to your Home Screen</b>
-        <div>Tap Share <Export size={13} weight="bold" style={{ verticalAlign: -2 }} />, then Add to Home Screen. Open Kin from the icon to get notifications (you'll sign in once more there).</div>
+        <b>Add Klei to your Home Screen</b>
+        <div>Tap Share <Export size={13} weight="bold" style={{ verticalAlign: -2 }} />, then Add to Home Screen. Open Klei from the icon to get notifications (you'll sign in once more there).</div>
       </div>
       <button className="icon-btn" aria-label="Hide" onClick={() => { setHidden(true); try { localStorage.setItem(key, '1'); } catch { /* private mode */ } }}><X size={16} weight="bold" /></button>
     </div>

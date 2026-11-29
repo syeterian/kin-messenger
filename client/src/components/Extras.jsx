@@ -10,7 +10,7 @@ import { isIOS } from './IosGuide.jsx';
 import { isNative } from '../lib/native.js';
 
 // =====================================================================================
-// GIFs: searched through the Kin server (GIPHY never sees who searches), sent encrypted.
+// GIFs: searched through the Klei server (GIPHY never sees who searches), sent encrypted.
 // =====================================================================================
 export function GifPanel({ onPick }) {
   const [q, setQ] = useState('');
@@ -26,7 +26,7 @@ export function GifPanel({ onPick }) {
       } catch (e) {
         setItems([]);
         setErr(e.body?.error === 'gif-not-configured'
-          ? (getState().me.isAdmin ? 'GIF search is off. Turn it on in Settings > Admin with a free GIPHY key.' : 'GIF search is not set up yet. Ask your Kin admin to turn it on.')
+          ? (getState().me.isAdmin ? 'GIF search is off. Turn it on in Settings > Admin with a free GIPHY key.' : 'GIF search is not set up yet. Ask your Klei admin to turn it on.')
           : e.message);
       }
     }, q ? 350 : 0);
@@ -48,7 +48,7 @@ export function GifPanel({ onPick }) {
           </button>
         ))}
       </div>
-      <div className="gif-credit">Powered by GIPHY · searched privately through Kin</div>
+      <div className="gif-credit">Powered by GIPHY · searched privately through Klei</div>
     </div>
   );
 }
@@ -169,7 +169,7 @@ export function ScheduleModal({ chatId, initialText, onClose, onScheduled }) {
         onClose();
       }}><Clock size={15} weight="bold" /> Schedule</button>
     </>}>
-      <p className="muted" style={{ margin: 0, fontSize: 13 }}>Write it now, Kin delivers it later, even if your phone is off. Perfect for birthday wishes at midnight.</p>
+      <p className="muted" style={{ margin: 0, fontSize: 13 }}>Write it now, Klei delivers it later, even if your phone is off. Perfect for birthday wishes at midnight.</p>
       <textarea className="input" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="Message" autoFocus={!matchMedia('(pointer: coarse)').matches} />
       <div className="filters" style={{ flexWrap: 'wrap' }}>
         {presets.map(([l, d]) => (
@@ -252,7 +252,7 @@ export function LocationModal({ chatId, onClose, onSendOnce }) {
       </div>
       {mode === 'once' ? (
         <>
-          <p className="muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>Sends where you are right now, one time. Kin doesn't follow you after that.</p>
+          <p className="muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>Sends where you are right now, one time. Klei doesn't follow you after that.</p>
           <label className="field"><span>Label (optional)</span><input className="input" placeholder="e.g. Parking spot" value={label} onChange={(e) => setLabel(e.target.value)} /></label>
         </>
       ) : sharing ? (
@@ -263,7 +263,7 @@ export function LocationModal({ chatId, onClose, onSendOnce }) {
             Live location is off until you start it. Only people in this chat see it, end-to-end encrypted, and it stops at the time you choose.
           </p>
           <DurationPicker value={mins} onChange={setMins} />
-          {(isIOS || isNative) && <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>Updates send while Kin is open. If you switch apps they pause, and pick up again when you come back.</p>}
+          {(isIOS || isNative) && <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>Updates send while Klei is open. If you switch apps they pause, and pick up again when you come back.</p>}
         </>
       )}
     </Modal>
@@ -424,7 +424,7 @@ export function CapsuleModal({ chatId, onClose }) {
       <button className="btn" disabled={!ok || busy} onClick={seal}><LockKey size={15} weight="bold" /> {busy ? 'Sealing...' : 'Seal capsule'}</button>
     </>}>
       <p className="muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>
-        Write something for the future. It's locked with a key that only gets released on the opening day, so nobody can open it early, not even the Kin server.
+        Write something for the future. It's locked with a key that only gets released on the opening day, so nobody can open it early, not even the Klei server.
       </p>
       <label className="field"><span>Shown on the sealed capsule</span><input className="input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} placeholder="For your 18th birthday, love Dad" /></label>
       <label className="field"><span>Your message</span><textarea className="input" rows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a letter to the future..." /></label>
@@ -518,7 +518,7 @@ export function SosConfirm({ chat, onClose }) {
     </>}>
       <div className="sos-hero"><Siren size={34} weight="fill" /></div>
       <p style={{ margin: 0, lineHeight: 1.5 }}>
-        This alerts <b>{n === 1 ? 'the other person' : `all ${n} people`}</b> in this chat with an alarm that rings even if they muted Kin. Use it when you need help.
+        This alerts <b>{n === 1 ? 'the other person' : `all ${n} people`}</b> in this chat with an alarm that rings even if they muted Klei. Use it when you need help.
       </p>
       <label className="pick-row" style={{ cursor: 'pointer' }}>
         <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} style={{ width: 18, height: 18, accentColor: 'var(--ink)', flexShrink: 0 }} />

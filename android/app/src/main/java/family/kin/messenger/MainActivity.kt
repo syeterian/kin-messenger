@@ -34,7 +34,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import java.io.File
 
 /**
- * Kin's own app window. It hosts Kin in the system WebView (not Chrome), and adds the
+ * Klei's own app window. It hosts Klei in the system WebView (not Chrome), and adds the
  * native pieces a web page can't do on its own: permissions, file picking, saving to
  * Downloads, the back button, status-bar colours and native notifications (KinService).
  */
@@ -116,7 +116,7 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(ContextCompat.getColor(context, R.color.bg))
             overScrollMode = View.OVER_SCROLL_NEVER
             isHapticFeedbackEnabled = true
-            // Long-press belongs to Kin's own message menu, never to text selection.
+            // Long-press belongs to Klei's own message menu, never to text selection.
             setOnLongClickListener { true }
             isLongClickable = false
             with(settings) {
@@ -214,7 +214,7 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 33 && (!asked || shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))) {
             notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
-            // Already refused for good (or older Android): open Kin's notification settings.
+            // Already refused for good (or older Android): open Klei's notification settings.
             startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
             afterNotificationDecision()
@@ -234,13 +234,13 @@ class MainActivity : ComponentActivity() {
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, safe)
                 put(MediaStore.Downloads.MIME_TYPE, mime)
-                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Kin")
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Klei")
             }
             val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("no uri")
             contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
         } else {
             @Suppress("DEPRECATION")
-            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Kin").apply { mkdirs() }
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Klei").apply { mkdirs() }
             File(dir, safe).writeBytes(bytes)
         }
         true
@@ -263,7 +263,7 @@ class MainActivity : ComponentActivity() {
 
     private fun quote(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
-    /** JavaScript bridge: window.KinNative. Only Kin's own pages are ever loaded in this WebView. */
+    /** JavaScript bridge: window.KinNative. Only Klei's own pages are ever loaded in this WebView. */
     inner class Bridge {
         @JavascriptInterface fun isNative() = true
         @JavascriptInterface fun notificationStatus(): String = this@MainActivity.notificationStatus()
@@ -286,7 +286,7 @@ class MainActivity : ComponentActivity() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val url = request.url
             if (url.host == host) return false
-            // Links to other sites open in the phone's browser, never inside Kin.
+            // Links to other sites open in the phone's browser, never inside Klei.
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, url)) }
             return true
         }
@@ -305,7 +305,7 @@ class MainActivity : ComponentActivity() {
             val html = """
                 <html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>
                 <body style="margin:0;height:100vh;display:grid;place-items:center;background:$bg;color:$fg;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;text-align:center">
-                <div><div style="font-size:22px;font-weight:600;margin-bottom:8px">Can't reach Kin</div>
+                <div><div style="font-size:22px;font-weight:600;margin-bottom:8px">Can't reach Klei</div>
                 <div style="opacity:.6;margin-bottom:24px">Check your internet connection.</div>
                 <button onclick="KinNative.retry()" style="font:inherit;padding:12px 22px;border-radius:6px;border:0;background:$fg;color:$bg">Try again</button></div>
                 </body></html>""".trimIndent()

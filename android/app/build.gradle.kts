@@ -3,7 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// Your live Kin server. Change it here (or set KIN_URL in CI) if the server moves.
+// Your live Klei server. Change it here (or set KIN_URL in CI) if the server moves.
 val kinUrl = (System.getenv("KIN_URL") ?: "https://163-192-60-5.sslip.io").trimEnd('/')
 val buildNumber = (System.getenv("VERSION_CODE") ?: "1").toInt()
 val keystorePath: String? = System.getenv("KEYSTORE_FILE")
@@ -26,16 +26,16 @@ android {
         create("live") {
             dimension = "server"
             buildConfigField("String", "KIN_URL", "\"$kinUrl\"")
-            resValue("string", "app_name", "Kin")
+            resValue("string", "app_name", "Klei")
         }
-        // A separate test app ("Kin Local") that talks to a test server on the PC over USB
+        // A separate test app ("Klei Local") that talks to a test server on the PC over USB
         // (adb reverse). It installs next to the real app and never touches real accounts.
         create("local") {
             dimension = "server"
             applicationIdSuffix = ".local"
             versionNameSuffix = "-local"
             buildConfigField("String", "KIN_URL", "\"http://localhost:5321\"")
-            resValue("string", "app_name", "Kin Local")
+            resValue("string", "app_name", "Klei Local")
         }
     }
 

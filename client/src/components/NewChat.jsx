@@ -54,9 +54,9 @@ export default function NewChat({ onClose }) {
             </button>
             <button className="chat-row" onClick={() => setInvite(true)}>
               <span className="avatar" style={{ width: 48, height: 48 }}><span className="face" style={{ background: 'var(--pale-green)', color: 'var(--green)' }}><UserPlus size={22} weight="bold" /></span></span>
-              <div className="grow"><div className="name">Invite someone</div><div className="preview">Kin is invite-only</div></div>
+              <div className="grow"><div className="name">Invite someone</div><div className="preview">Klei is invite-only</div></div>
             </button>
-            <div className="section-label">On Kin</div>
+            <div className="section-label">On Klei</div>
           </>
         )}
         {people.filter((u) => mode === 'pick' || u.id !== me.id).map((u, i) => (
